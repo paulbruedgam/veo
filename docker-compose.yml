@@ -44,9 +44,9 @@ services:
     restart: unless-stopped
 
   veo-rest:
-    build:
-      context: ./services/verinice-veo
-      dockerfile: ../../docker/verinice-veo/Dockerfile
+    # Image wird im CI gebaut. Lokal ohne Registry-Zugriff vorher:
+    #   (cd services/verinice-veo && ./gradlew :veo-rest:bootJar -x test)
+    #   docker build -f docker/verinice-veo/Dockerfile -t ${REGISTRY}/veo-backend:${VEO_BACKEND_VERSION} services/verinice-veo
     image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-backend:${VEO_BACKEND_VERSION:-local}
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veo
