@@ -1,0 +1,99 @@
+name: veo
+
+# Kern-Stack: PostgreSQL, RabbitMQ, Keycloak, veo-rest (Backend), veo-web (Frontend).
+# Start: cp .env.example .env && docker compose up -d --build
+# Web:   http://localhost:8080   Backend: http://localhost:8070   Keycloak: http://localhost:8180/auth
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: veo
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d veo"]
+      interval: 5s
+      retries: 30
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set in .env}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 30
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?set in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set in .env}
+      KC_HTTP_RELATIVE_PATH: /auth
+    volumes:
+      - ./keycloak/verinice-veo-realm.json:/opt/keycloak/data/import/verinice-veo-realm.json:ro
+    ports:
+      - "8180:8080"
+    restart: unless-stopped
+
+  veo-rest:
+    build:
+      context: ./services/verinice-veo
+      dockerfile: ../../docker/verinice-veo/Dockerfile
+    image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-backend:${VEO_BACKEND_VERSION:-local}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veo
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      # Token-Issuer muss dem Browser-Hostname entsprechen, JWKs holt der Container intern.
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8180/auth/realms/verinice-veo
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/auth/realms/verinice-veo/protocol/openid-connect/certs
+      VEO_CORS_ORIGINS: http://localhost:8080
+    ports:
+      - "8070:8070"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    restart: unless-stopped
+
+  veo-web:
+    build:
+      context: ./services/verinice-veo-web
+    image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-web:${VEO_WEB_VERSION:-local}
+    environment:
+      VEO_DEFAULT_API_URL: http://localhost:8070
+      # Im Kern nicht enthalten: diese Dienste werden nicht gestartet.
+      VEO_FORMS_API_URL: http://localhost:8070
+      VEO_HISTORY_API_URL: http://localhost:8070
+      VEO_REPORTING_API_URL: http://localhost:8070
+      VEO_ACCOUNTS_API_URL: http://localhost:8070
+      VEO_ACCOUNT_PATH: http://localhost:8080
+      VEO_OIDC_URL: http://localhost:8180/auth
+      VEO_OIDC_REALM: verinice-veo
+      VEO_OIDC_CLIENT: veo-on-premise
+      VEO_OIDC_ACCOUNT_APPLICATION: http://localhost:8180/auth/realms/verinice-veo/account
+      VEO_HIDE_SERNET_REFERENCES: "false"
+    ports:
+      - "8080:80"
+    depends_on:
+      - veo-rest
+      - keycloak
+    restart: unless-stopped
+
+volumes:
+  pgdata:
