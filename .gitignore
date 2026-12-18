@@ -1,1 +1,4 @@
 .env
+
+# Aus der Vorlage erzeugt (scripts/render-realm.sh)
+deploy/keycloak/verinice-veo-realm.json

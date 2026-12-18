@@ -113,8 +113,17 @@ aus. Die `.env` ist per `.gitignore` vom Commit ausgeschlossen.
 `/app/config/application.properties` eingebunden. Enthalten sind Datenbank-URLs, Issuer und JWK-Adressen,
 Routing-Präfixe und CORS-Ursprünge. Passwörter kommen nie aus diesen Dateien, sondern aus der `.env`.
 
-**Realm:** Die Vorlage in `deploy/keycloak/verinice-veo-realm.json` enthält Clients, Rollen und Gruppen. Schlüssel und
-Client-Secrets sind entfernt. Keycloak erzeugt sie beim ersten Import.
+**Realm:** Die Vorlage `deploy/keycloak/verinice-veo-realm.template.json` enthält Clients, Rollen und Gruppen. Schlüssel und
+Client-Secrets sind entfernt. `scripts/render-realm.sh` setzt `VEO_PUBLIC_URL` ein und erzeugt
+`deploy/keycloak/verinice-veo-realm.json` (nicht im Git). `scripts/setup-env.sh` ruft das Skript auf. Nach einer
+Änderung der Domain also `scripts/setup-env.sh` erneut ausführen.
+
+**Keycloak-Datenbank:** Keycloak nutzt die Datenbank `keycloak` in Postgres. Das Init-Skript legt sie nur bei einem
+leeren Volume an. Auf einem bestehenden Server einmalig anlegen:
+
+```bash
+docker compose exec postgres psql -U "$POSTGRES_USER" -d veo -c 'CREATE DATABASE keycloak;'
+```
 
 ## Versionen und Pins
 
