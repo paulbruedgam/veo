@@ -132,9 +132,7 @@ services:
     restart: unless-stopped
 
   veo-rest:
-    # Image wird im CI gebaut. Lokal ohne Registry-Zugriff vorher:
-    #   (cd services/verinice-veo && ./gradlew :veo-rest:bootJar -x test)
-    #   docker build -f deploy/docker/verinice-veo/Dockerfile -t ${REGISTRY}/veo-backend:${VEO_BACKEND_VERSION} services/verinice-veo
+    # Image kommt aus GHCR. Lokaler Build: siehe README, Abschnitt "Lokal bauen".
     image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-backend:${VEO_BACKEND_VERSION:-local}
     environment:
       <<: *veo-public
