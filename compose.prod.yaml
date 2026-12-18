@@ -1,0 +1,43 @@
+name: veo
+
+# Produktions-Overlay: HTTPS mit Let's Encrypt (HTTP-01) und Security-Header.
+# Start: docker compose -f compose.yaml -f compose.prod.yaml up -d
+# Voraussetzungen: VEO_DOMAIN zeigt per DNS auf den Server, Port 80 und 443 sind erreichbar,
+# VEO_ACME_EMAIL ist gesetzt. Die Routen bleiben wie in compose.yaml.
+
+services:
+  traefik:
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.endpoint=tcp://docker-socket-proxy:2375
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --api.dashboard=false
+      - --log.level=INFO
+      # HTTP -> HTTPS
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      # HTTPS mit Sicherheits-Headern und Zertifikat von Let's Encrypt
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.http.tls.certresolver=le
+      - --entrypoints.websecure.http.middlewares=veo-security@file
+      - --certificatesresolvers.le.acme.email=${VEO_ACME_EMAIL:?set in .env}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.httpchallenge=true
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+      - letsencrypt:/letsencrypt
+
+  keycloak:
+    # Produktion: kein start-dev. TLS endet am Proxy, daher HTTP im internen Netz erlauben.
+    command: start --import-realm
+    environment:
+      KC_HTTP_ENABLED: "true"
+
+volumes:
+  letsencrypt:

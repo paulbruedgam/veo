@@ -38,6 +38,7 @@ jobs:
         run: |
           cp .env.example .env
           docker compose config --quiet
+          docker compose -f compose.yaml -f compose.prod.yaml config --quiet
           rm -f .env
 
       - name: shellcheck

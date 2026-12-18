@@ -50,6 +50,20 @@ for key in POSTGRES_PASSWORD RABBITMQ_PASSWORD KC_BOOTSTRAP_ADMIN_PASSWORD VEO_F
   fi
 done
 
+# Oeffentliche Adresse: VEO_DOMAIN kann per Umgebungsvariable ueberschrieben werden
+#   (z. B. VEO_DOMAIN=veo.intern.example ./scripts/setup-env.sh)
+if [[ -n "${VEO_DOMAIN:-}" ]]; then
+  set_kv VEO_DOMAIN "$VEO_DOMAIN"
+fi
+domain="$(get_kv VEO_DOMAIN)"
+[[ -n "$domain" ]] || { echo "VEO_DOMAIN ist leer." >&2; exit 1; }
+if [[ "$domain" == "localhost" ]]; then
+  set_kv VEO_PUBLIC_URL "http://localhost:$(get_kv VEO_HTTP_PORT)"
+else
+  set_kv VEO_PUBLIC_URL "https://${domain}"
+fi
+echo "Oeffentliche Adresse: $(get_kv VEO_PUBLIC_URL)"
+
 # Benutzernamen aus .env.example, falls nicht gesetzt
 for key in POSTGRES_USER RABBITMQ_USER KC_BOOTSTRAP_ADMIN_USERNAME; do
   if [[ -z "$(get_kv "$key")" ]]; then
@@ -68,6 +82,11 @@ accounts_secret="$(get_kv VEO_ACCOUNTS_KEYCLOAK_CLIENTS_SERVICE_SECRET)"
 if [[ -z "$accounts_secret" || "$accounts_secret" == "$PLACEHOLDER" ]]; then
   echo "WARNUNG: VEO_ACCOUNTS_KEYCLOAK_CLIENTS_SERVICE_SECRET ist noch Platzhalter." >&2
   echo "         Nach dem Realm-Import das Secret von Client 'veo-accounts' in Keycloak auslesen und eintragen." >&2
+fi
+
+acme_mail="$(get_kv VEO_ACME_EMAIL)"
+if [[ -z "$acme_mail" || "$acme_mail" == *example.de ]]; then
+  echo "HINWEIS: VEO_ACME_EMAIL ist nicht gesetzt oder Beispielwert. Fuer compose.prod.yaml nötig." >&2
 fi
 
 echo "Fertig: $ENV_FILE ist konfiguriert (Rechte 600)."

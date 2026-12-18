@@ -1,0 +1,21 @@
+# Traefik-Middlewares (File-Provider). Bindung an Router/Entrypoints erfolgt in compose.yaml bzw. compose.prod.yaml.
+http:
+  middlewares:
+    veo-security:
+      # Nur auf dem HTTPS-Entrypoint aktiv (compose.prod.yaml).
+      headers:
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        contentTypeNosniff: true
+        # SAMEORIGIN statt DENY: Keycloak nutzt Same-Origin-Iframes fuer Session-Checks.
+        customFrameOptionsValue: SAMEORIGIN
+        referrerPolicy: strict-origin-when-cross-origin
+        customResponseHeaders:
+          Server: ""
+          X-Powered-By: ""
+
+    veo-auth-ratelimit:
+      # Begrenzt Anmelde-Versuche gegen Keycloak (/auth) pro Client-IP.
+      rateLimit:
+        average: 10
+        burst: 40

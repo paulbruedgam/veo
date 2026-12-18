@@ -932,7 +932,7 @@
       ],
       "webOrigins": [
         "https://auth.veo.internal",
-        "http://localhost:8180"
+        "${env.VEO_PUBLIC_URL}"
       ],
       "notBefore": 0,
       "bearerOnly": false,
@@ -1311,11 +1311,11 @@
       "redirectUris": [
         "https://api.veo.internal/*",
         "https://web.veo.internal/*",
-        "http://localhost:8080/*"
+        "${env.VEO_PUBLIC_URL}/*"
       ],
       "webOrigins": [
         "+",
-        "http://localhost:8080"
+        "${env.VEO_PUBLIC_URL}"
       ],
       "notBefore": 0,
       "bearerOnly": false,
