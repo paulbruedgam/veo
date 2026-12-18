@@ -3,6 +3,7 @@ name: Build images
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -10,8 +11,65 @@ permissions:
   packages: write
 
 jobs:
-  build:
+  hadolint:
+    name: Lint Dockerfiles
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: hadolint
+        run: |
+          files=$(find . -path ./.git -prune -o -name 'Dockerfile*' -type f -print | sed 's|^\./||' | sort)
+          echo "Pruefe:"; echo "$files"
+          docker run --rm -v "$PWD:/work" -w /work hadolint/hadolint:v2.12.0-debian \
+            hadolint $files
+
+  build:
+    name: Build, scan and push ${{ matrix.image }}
+    needs: hadolint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: veo-backend
+            context: services/verinice-veo
+            file: docker/verinice-veo/Dockerfile
+            version_key: VEO_BACKEND_VERSION
+            gradle_dir: services/verinice-veo
+            gradle_task: ":veo-rest:bootJar"
+          - image: veo-web
+            context: services/verinice-veo-web
+            file: services/verinice-veo-web/Dockerfile
+            version_key: VEO_WEB_VERSION
+            gradle_dir: ""
+            gradle_task: ""
+          - image: veo-history
+            context: services/verinice-veo-history
+            file: services/verinice-veo-history/Dockerfile
+            version_key: VEO_HISTORY_VERSION
+            gradle_dir: services/verinice-veo-history
+            gradle_task: "bootJar"
+          - image: veo-forms
+            context: services/verinice-veo-forms
+            file: services/verinice-veo-forms/Dockerfile
+            version_key: VEO_FORMS_VERSION
+            gradle_dir: services/verinice-veo-forms
+            gradle_task: "bootJar"
+          - image: veo-accounts
+            context: services/verinice-veo-accounts
+            file: services/verinice-veo-accounts/Dockerfile
+            version_key: VEO_ACCOUNTS_VERSION
+            gradle_dir: services/verinice-veo-accounts
+            gradle_task: "bootJar"
+          - image: veo-reporting
+            context: .
+            file: docker/verinice-veo-reporting/Dockerfile
+            version_key: VEO_REPORTING_VERSION
+            gradle_dir: services/verinice-veo-reporting
+            gradle_task: "bootJar"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,85 +78,56 @@ jobs:
       - name: Read pinned versions
         run: grep "=" versions.env >> "$GITHUB_ENV"
 
+      - name: Resolve image tag
+        id: tag
+        run: |
+          set -a; . ./versions.env; set +a
+          echo "tag=${!VERSION_KEY_NAME}" >> "$GITHUB_OUTPUT"
+        env:
+          VERSION_KEY_NAME: ${{ matrix.version_key }}
+
       - uses: actions/setup-java@v4
+        if: matrix.gradle_dir != ''
         with:
           distribution: temurin
           java-version: '25'
 
-      - name: Build backend JAR
-        working-directory: services/verinice-veo
-        run: ./gradlew --no-daemon :veo-rest:bootJar -x test
-
-      - name: Build history JAR
-        working-directory: services/verinice-veo-history
-        run: ./gradlew --no-daemon bootJar -x test
-
-      - name: Build forms JAR
-        working-directory: services/verinice-veo-forms
-        run: ./gradlew --no-daemon bootJar -x test
-
-      - name: Build accounts JAR
-        working-directory: services/verinice-veo-accounts
-        run: ./gradlew --no-daemon bootJar -x test
-
-      - name: Build reporting JAR
-        working-directory: services/verinice-veo-reporting
-        run: ./gradlew --no-daemon bootJar -x test
+      - name: Build JAR
+        if: matrix.gradle_dir != ''
+        working-directory: ${{ matrix.gradle_dir }}
+        run: ./gradlew --no-daemon ${{ matrix.gradle_task }} -x test
 
       - uses: docker/setup-buildx-action@v3
 
+      - name: Build image (local, not pushed)
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          load: true
+          push: false
+          tags: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}
+          build-args: |
+            VEO_HISTORY_VERSION=${{ env.VEO_HISTORY_VERSION }}
+            VEO_FORMS_VERSION=${{ env.VEO_FORMS_VERSION }}
+            VEO_ACCOUNTS_VERSION=${{ env.VEO_ACCOUNTS_VERSION }}
+
+      - name: Trivy scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+
       - uses: docker/login-action@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push backend
-        uses: docker/build-push-action@v6
-        with:
-          context: services/verinice-veo
-          file: docker/verinice-veo/Dockerfile
-          push: true
-          tags: ghcr.io/${{ github.repository_owner }}/veo-backend:${{ env.VEO_BACKEND_VERSION }}
-
-      - name: Build and push web
-        uses: docker/build-push-action@v6
-        with:
-          context: services/verinice-veo-web
-          push: true
-          tags: ghcr.io/${{ github.repository_owner }}/veo-web:${{ env.VEO_WEB_VERSION }}
-
-      - name: Build and push history
-        uses: docker/build-push-action@v6
-        with:
-          context: services/verinice-veo-history
-          file: services/verinice-veo-history/Dockerfile
-          build-args: VEO_HISTORY_VERSION=${{ env.VEO_HISTORY_VERSION }}
-          push: true
-          tags: ghcr.io/${{ github.repository_owner }}/veo-history:${{ env.VEO_HISTORY_VERSION }}
-
-      - name: Build and push forms
-        uses: docker/build-push-action@v6
-        with:
-          context: services/verinice-veo-forms
-          file: services/verinice-veo-forms/Dockerfile
-          build-args: VEO_FORMS_VERSION=${{ env.VEO_FORMS_VERSION }}
-          push: true
-          tags: ghcr.io/${{ github.repository_owner }}/veo-forms:${{ env.VEO_FORMS_VERSION }}
-
-      - name: Build and push accounts
-        uses: docker/build-push-action@v6
-        with:
-          context: services/verinice-veo-accounts
-          file: services/verinice-veo-accounts/Dockerfile
-          build-args: VEO_ACCOUNTS_VERSION=${{ env.VEO_ACCOUNTS_VERSION }}
-          push: true
-          tags: ghcr.io/${{ github.repository_owner }}/veo-accounts:${{ env.VEO_ACCOUNTS_VERSION }}
-
-      - name: Build and push reporting
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/verinice-veo-reporting/Dockerfile
-          push: true
-          tags: ghcr.io/${{ github.repository_owner }}/veo-reporting:${{ env.VEO_REPORTING_VERSION }}
+      - name: Push image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: docker push ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}

@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Erzeugt bzw. aktualisiert die .env fuer den verinice.veo-Stack auf dem Server.
+#  - legt .env aus .env.example an, falls sie fehlt
+#  - ersetzt Platzhalter ("change-me") durch zufaellige Secrets
+#  - uebernimmt die Versionen aus versions.env
+# Idempotent: bereits gesetzte, nicht-Platzhalter-Werte bleiben erhalten.
+# Das Accounts-Secret kann erst nach dem Realm-Import in Keycloak erzeugt werden;
+# das Skript warnt, solange der Platzhalter dort steht.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+ENV_FILE=".env"
+EXAMPLE_FILE=".env.example"
+VERSIONS_FILE="versions.env"
+PLACEHOLDER="change-me"
+
+for cmd in openssl; do
+  command -v "$cmd" >/dev/null 2>&1 || { echo "Fehlt: $cmd" >&2; exit 1; }
+done
+for f in "$EXAMPLE_FILE" "$VERSIONS_FILE"; do
+  [[ -f "$f" ]] || { echo "Fehlt: $f" >&2; exit 1; }
+done
+
+if [[ ! -f "$ENV_FILE" ]]; then
+  cp "$EXAMPLE_FILE" "$ENV_FILE"
+  echo "Angelegt: $ENV_FILE (aus $EXAMPLE_FILE)"
+fi
+chmod 600 "$ENV_FILE"
+
+# set_kv KEY VALUE: setzt KEY=VALUE in .env (ersetzt oder haengt an)
+set_kv() {
+  local key="$1" value="$2"
+  if grep -q "^${key}=" "$ENV_FILE"; then
+    sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
+  fi
+}
+
+# get_kv KEY: liefert den aktuellen Wert oder leer
+get_kv() {
+  grep -E "^${1}=" "$ENV_FILE" | tail -n1 | cut -d= -f2- || true
+}
+
+# Secrets erzeugen, wenn noch Platzhalter oder leer
+for key in POSTGRES_PASSWORD RABBITMQ_PASSWORD KC_BOOTSTRAP_ADMIN_PASSWORD VEO_FORMS_ETAG_SALT; do
+  current="$(get_kv "$key")"
+  if [[ -z "$current" || "$current" == "$PLACEHOLDER" ]]; then
+    set_kv "$key" "$(openssl rand -hex 24)"
+    echo "Generiert: $key"
+  fi
+done
+
+# Benutzernamen aus .env.example, falls nicht gesetzt
+for key in POSTGRES_USER RABBITMQ_USER KC_BOOTSTRAP_ADMIN_USERNAME; do
+  if [[ -z "$(get_kv "$key")" ]]; then
+    set_kv "$key" "$(grep -E "^${key}=" "$EXAMPLE_FILE" | cut -d= -f2-)"
+  fi
+done
+
+# Versionen aus versions.env uebernehmen (Quelle der Wahrheit)
+while IFS='=' read -r key value; do
+  [[ -z "$key" || "$key" == \#* ]] && continue
+  set_kv "$key" "$value"
+done < "$VERSIONS_FILE"
+
+# Accounts-Secret: nur Warnung, Wert kommt aus Keycloak
+accounts_secret="$(get_kv VEO_ACCOUNTS_KEYCLOAK_CLIENTS_SERVICE_SECRET)"
+if [[ -z "$accounts_secret" || "$accounts_secret" == "$PLACEHOLDER" ]]; then
+  echo "WARNUNG: VEO_ACCOUNTS_KEYCLOAK_CLIENTS_SERVICE_SECRET ist noch Platzhalter." >&2
+  echo "         Nach dem Realm-Import das Secret von Client 'veo-accounts' in Keycloak auslesen und eintragen." >&2
+fi
+
+echo "Fertig: $ENV_FILE ist konfiguriert (Rechte 600)."
