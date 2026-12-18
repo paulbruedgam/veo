@@ -23,7 +23,7 @@ updates:
     schedule:
       interval: weekly
 
-  # Images in docker-compose.yml (Postgres, RabbitMQ)
+  # Images in compose.yaml (Postgres, RabbitMQ)
   - package-ecosystem: docker-compose
     directory: "/"
     schedule:
