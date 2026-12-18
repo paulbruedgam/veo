@@ -119,8 +119,14 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set in .env}
       KC_HTTP_RELATIVE_PATH: /auth
       # Keycloak 26: Hostname-v2-Optionen (hostname-url ist veraltet und setzt den Hostnamen nicht)
-      KC_HOSTNAME: ${VEO_PUBLIC_URL}
-      KC_HOSTNAME_PATH: /auth
+      # v2-Hostname mit Pfad (hostname-path ist v1 und veraltet)
+      KC_HOSTNAME: ${VEO_PUBLIC_URL}/auth
+      # Admin-Konsole: Redirects (/auth/admin/ -> /admin/master/console/) sonst ohne /auth-Präfix
+      KC_HOSTNAME_ADMIN: ${VEO_PUBLIC_URL}/auth
+      # Einzelknoten: Route-Anhang am Sticky-Session-Cookie nicht noetig (veraltete Option)
+      KC_SPI_STICKY_SESSION_ENCODER_INFINISPAN_SHOULD_ATTACH_ROUTE: "false"
+      # Veraltete, standardmaessig aktive Features aus; der Realm nutzt keine Identity Provider
+      KC_FEATURES_DISABLED: identity-brokering-api:v1,twitter-broker:v1
       KC_PROXY_HEADERS: xforwarded
       # Datenbank: eigenes Schema in Postgres (Datenbank 'keycloak', siehe deploy/db/init)
       KC_DB: postgres
