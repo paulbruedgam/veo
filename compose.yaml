@@ -81,7 +81,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?set in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # PostgreSQL 18+: Volume auf /var/lib/postgresql, die Daten liegen dann in einem versionsspezifischen Unterordner
+      - pgdata:/var/lib/postgresql
       - ./deploy/db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d veo"]
