@@ -52,7 +52,7 @@ services:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false
       - --providers.docker.endpoint=tcp://docker-socket-proxy:2375
-      - --providers.docker.network=edge
+      - --providers.docker.network=veo-edge
       - --entrypoints.web.address=:80
       - --api.dashboard=false
       - --providers.file.filename=/etc/traefik/dynamic.yml
@@ -334,7 +334,9 @@ volumes:
 
 networks:
   # Von aussen erreichbar (Traefik, Web, Keycloak, Backend-API)
+  # Fester Name, damit Traefik ihn ohne Compose-Projektpräfix findet (veo_edge)
   edge:
+    name: veo-edge
   # Keine Internetverbindung, nur interne Dienste (Datenbank, Queue)
   backend:
     internal: true
