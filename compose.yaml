@@ -118,7 +118,9 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?set in .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set in .env}
       KC_HTTP_RELATIVE_PATH: /auth
-      KC_HOSTNAME_URL: ${VEO_PUBLIC_URL}/auth
+      # Keycloak 26: Hostname-v2-Optionen (hostname-url ist veraltet und setzt den Hostnamen nicht)
+      KC_HOSTNAME: ${VEO_PUBLIC_URL}
+      KC_HOSTNAME_PATH: /auth
       KC_PROXY_HEADERS: xforwarded
     volumes:
       - ./deploy/keycloak/verinice-veo-realm.json:/opt/keycloak/data/import/verinice-veo-realm.json:ro
