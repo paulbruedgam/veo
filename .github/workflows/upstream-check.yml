@@ -1,0 +1,82 @@
+name: Upstream-Versionen prüfen
+
+# Prüft jede Woche, ob die SerNet-Submodule neuere stabile Tags haben als in versions.env.
+# Legt ein Issue an, aktualisiert es oder schließt es. Ändert nichts am Repo.
+
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: upstream-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Neue Upstream-Tags suchen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Neueste stabile Tags vergleichen und Issue pflegen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          set -a; . ./versions.env; set +a
+
+          # Name | Upstream-Repo | Schluessel in versions.env
+          components=(
+            "verinice-veo|https://github.com/SerNet/verinice-veo|VEO_BACKEND_VERSION"
+            "verinice-veo-web|https://github.com/SerNet/verinice-veo-web|VEO_WEB_VERSION"
+            "verinice-veo-history|https://github.com/SerNet/verinice-veo-history|VEO_HISTORY_VERSION"
+            "verinice-veo-forms|https://github.com/SerNet/verinice-veo-forms|VEO_FORMS_VERSION"
+            "verinice-veo-accounts|https://github.com/SerNet/verinice-veo-accounts|VEO_ACCOUNTS_VERSION"
+            "verinice-veo-reporting|https://github.com/SerNet/verinice-veo-reporting|VEO_REPORTING_VERSION"
+          )
+
+          report=""
+          outdated=0
+          for entry in "${components[@]}"; do
+            IFS='|' read -r name url key <<< "$entry"
+            current="${!key}"
+            # Nur stabile x.y.z-Tags, ohne v-Praefix wie in versions.env
+            latest="$(git ls-remote --tags --refs "$url" | awk -F/ '{print $3}' \
+              | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)"
+            if [ -z "$latest" ]; then
+              echo "::warning::Kein Tag gefunden fuer $name"
+              continue
+            fi
+            newest="$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -n1)"
+            if [ "$latest" != "$current" ] && [ "$newest" = "$latest" ]; then
+              report+="- ${name}: aktuell ${current}, neu ${latest} (${url}/releases)"$'\n'
+              outdated=$((outdated + 1))
+            fi
+          done
+
+          title="Upstream-Versionen veraltet"
+          existing="$(gh issue list --repo "$REPO" --state open --json number,title \
+            -q ".[] | select(.title == \"$title\") | .number" | head -n1 || true)"
+
+          if [ "$outdated" -gt 0 ]; then
+            body="$(printf 'Stand: %s\n\nNeue stabile Tags in den Upstream-Repos:\n\n%s\nVorgehen: Version in versions.env anheben, Dockerfile-Änderungen pruefen, Submodul aktualisieren, PR öffnen.\n' "$(date -u +%F)" "$report")"
+            if [ -n "$existing" ]; then
+              gh issue edit "$existing" --repo "$REPO" --body "$body"
+            else
+              gh issue create --repo "$REPO" --title "$title" --body "$body"
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --repo "$REPO" --comment "Alle Submodule sind auf dem neuesten stabilen Tag."
+          else
+            echo "Alle Submodule sind aktuell."
+          fi
