@@ -76,7 +76,8 @@ jobs:
             version_key: VEO_BACKEND_VERSION
             gradle_dir: services/verinice-veo
             gradle_task: ":veo-rest:bootJar"
-            os_patch: true
+            app_jar_dir: services/verinice-veo/veo-rest/build/libs
+            os_patch: false
           - image: veo-web
             context: services/verinice-veo-web
             file: services/verinice-veo-web/Dockerfile
@@ -111,7 +112,8 @@ jobs:
             version_key: VEO_REPORTING_VERSION
             gradle_dir: services/verinice-veo-reporting
             gradle_task: "bootJar"
-            os_patch: true
+            app_jar_dir: services/verinice-veo-reporting/build/libs
+            os_patch: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -138,6 +140,12 @@ jobs:
         if: matrix.gradle_dir != ''
         working-directory: ${{ matrix.gradle_dir }}
         run: ./gradlew --no-daemon ${{ matrix.gradle_task }} -x test
+
+      - name: Lauffaehiges JAR als app.jar bereitstellen
+        if: matrix.app_jar_dir != ''
+        run: |
+          src="$(ls "${{ matrix.app_jar_dir }}"/*.jar | grep -v -- '-plain.jar' | head -n1)"
+          cp "$src" "${{ matrix.app_jar_dir }}/app.jar"
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
