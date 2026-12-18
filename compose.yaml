@@ -12,6 +12,16 @@ name: veo
 #   /api/reporting Reporting     /api/accounts  Accounts
 #   /auth          Keycloak
 
+x-hardened: &hardened
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 300
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
 x-veo-public: &veo-public
   VEO_PUBLIC_URL: ${VEO_PUBLIC_URL:?set in .env}
 
@@ -26,6 +36,13 @@ services:
       POST: 0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - proxy
+    <<: *hardened
+    mem_limit: 128m
+    read_only: true
+    tmpfs:
+      - /run
     restart: unless-stopped
 
   traefik:
@@ -34,6 +51,7 @@ services:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false
       - --providers.docker.endpoint=tcp://docker-socket-proxy:2375
+      - --providers.docker.network=edge
       - --entrypoints.web.address=:80
       - --api.dashboard=false
       - --providers.file.filename=/etc/traefik/dynamic.yml
@@ -44,6 +62,16 @@ services:
       - ./deploy/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
     depends_on:
       - docker-socket-proxy
+    networks:
+      - edge
+      - proxy
+    <<: *hardened
+    mem_limit: 256m
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
     restart: unless-stopped
 
   postgres:
@@ -59,10 +87,14 @@ services:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d veo"]
       interval: 5s
       retries: 30
+    networks:
+      - backend
+    <<: *hardened
+    mem_limit: 2g
     restart: unless-stopped
 
   rabbitmq:
-    image: rabbitmq:4.4.2-management
+    image: rabbitmq:4.4.2
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set in .env}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set in .env}
@@ -70,6 +102,10 @@ services:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       retries: 30
+    networks:
+      - backend
+    <<: *hardened
+    mem_limit: 1g
     restart: unless-stopped
 
   keycloak:
@@ -89,6 +125,10 @@ services:
       traefik.http.routers.veo-keycloak.rule: Host(`${VEO_DOMAIN:?set in .env}`) && PathPrefix(`/auth`)
       traefik.http.routers.veo-keycloak.middlewares: veo-auth-ratelimit@file
       traefik.http.services.veo-keycloak.loadbalancer.server.port: "8080"
+    networks:
+      - edge
+    <<: *hardened
+    mem_limit: 1g
     restart: unless-stopped
 
   veo-rest:
@@ -122,6 +162,14 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_started
+    networks:
+      - edge
+      - backend
+    <<: *hardened
+    mem_limit: 2g
+    read_only: true
+    tmpfs:
+      - /tmp
     restart: unless-stopped
 
   veo-web:
@@ -151,6 +199,17 @@ services:
       - veo-accounts
       - veo-reporting
       - keycloak
+    networks:
+      - edge
+    <<: *hardened
+    mem_limit: 256m
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE, SETUID, SETGID, CHOWN]
     restart: unless-stopped
 
   veo-history:
@@ -174,6 +233,14 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    networks:
+      - edge
+      - backend
+    <<: *hardened
+    mem_limit: 1g
+    read_only: true
+    tmpfs:
+      - /tmp
     restart: unless-stopped
 
   veo-forms:
@@ -198,6 +265,14 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    networks:
+      - edge
+      - backend
+    <<: *hardened
+    mem_limit: 1g
+    read_only: true
+    tmpfs:
+      - /tmp
     restart: unless-stopped
 
   veo-accounts:
@@ -220,6 +295,14 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_started
+    networks:
+      - edge
+      - backend
+    <<: *hardened
+    mem_limit: 1g
+    read_only: true
+    tmpfs:
+      - /tmp
     restart: unless-stopped
 
   veo-reporting:
@@ -236,7 +319,25 @@ services:
       traefik.http.services.veo-reporting.loadbalancer.server.port: "8080"
     depends_on:
       - veo-rest
+    networks:
+      - edge
+      - backend
+    <<: *hardened
+    mem_limit: 1g
+    read_only: true
+    tmpfs:
+      - /tmp
     restart: unless-stopped
 
 volumes:
   pgdata:
+
+networks:
+  # Von aussen erreichbar (Traefik, Web, Keycloak, Backend-API)
+  edge:
+  # Keine Internetverbindung, nur interne Dienste (Datenbank, Queue)
+  backend:
+    internal: true
+  # Socket-Proxy fuer Traefik, nur Traefik erreicht ihn
+  proxy:
+    internal: true
