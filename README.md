@@ -54,23 +54,26 @@ und muss bei allen Diensten gleich sein.
 ## Voraussetzungen
 
 - Docker Engine mit Compose v2 (`docker compose version`)
-- Git mit Unterstützung für Submodule
+- Git
 - Ca. 4 GB RAM für den vollständigen Stack (Richtwert)
-- Für Image-Builds im Repository: JDK 25 (nur nötig, wenn die JARs lokal gebaut werden)
+- Für lokale Builds (optional): Submodule und JDK 25
 
 ## Schnellstart
 
 ```bash
-git clone --recurse-submodules https://github.com/paulbruedgam/verinice-veo-compose.git
+git clone https://github.com/paulbruedgam/verinice-veo-compose.git
 cd verinice-veo-compose
 
 # .env mit zufälligen Secrets erzeugen
 ./scripts/setup-env.sh
 
-# Images laden (aus GHCR) und Stack starten
+# Fertige Images aus GHCR laden (die Versionen stehen in versions.env) und Stack starten
 docker compose pull
 docker compose up -d
 ```
+
+Die Submodule sind für den Schnellstart nicht nötig. Die Images werden im CI gebaut und nach GHCR gepusht.
+Falls die GHCR-Pakete nicht öffentlich sind: `docker login ghcr.io` vor `docker compose pull`.
 
 Die `.env` enthält `VEO_DOMAIN` und `VEO_PUBLIC_URL`. Für lokale Tests ist `VEO_DOMAIN=localhost` gesetzt,
 dann läuft der Stack unter `http://localhost:8080`:
@@ -116,10 +119,21 @@ Client-Secrets sind entfernt. Keycloak erzeugt sie beim ersten Import.
 ## Versionen und Pins
 
 - Anwendungen: Tags in `versions.env` und Submodule auf denselben Tag.
-- Infrastruktur: `postgres:18.6`, `rabbitmq:4.4.2-management`, `quay.io/keycloak/keycloak:26.8.3`.
+- Infrastruktur: `postgres:18.6`, `rabbitmq:4.4.2` (ohne Management-Plugin), `quay.io/keycloak/keycloak:26.8.3`.
 - **PostgreSQL 17 → 18:** Ein bestehendes `pgdata`-Volume aus PostgreSQL 17 startet mit 18 nicht. Vor einem Update mit Daten `pg_dumpall` oder `pg_upgrade` nutzen.
 - Base-Images der eigenen Dockerfiles: `gcr.io/distroless/java25-debian13:nonroot` (Digest gepinnt, identisch zu den Upstream-Images).
 - GitHub Actions sind auf Commit-SHAs gepinnt. Dependabot pflegt die Pins (`.github/dependabot.yml`).
+
+## Lokal bauen (optional)
+
+Nur nötig, wenn die Images nicht aus GHCR kommen sollen oder eigene Änderungen getestet werden.
+
+1. `git submodule update --init --recursive`. Die Submodule stehen auf den Tags aus `versions.env`.
+2. JARs bauen, wie im Workflow `.github/workflows/build-images.yml`: pro Java-Dienst `./gradlew bootJar -x test`.
+   Backend (`:veo-rest:bootJar`) und Reporting liefern ihr JAR als `app.jar`.
+3. Images bauen: `docker compose build veo-web` für das Web-Image. Die anderen Images entsprechen den Einträgen
+   im Build-Workflow (Dockerfile und Kontext).
+4. `docker compose up -d` nutzt dann die lokalen Images, sofern die Tags aus `.env` passen.
 
 ## Versionen aktualisieren
 
