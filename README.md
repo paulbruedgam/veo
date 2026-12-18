@@ -44,6 +44,10 @@ Der Präfix (`/api/...`) wird vor der Weiterleitung entfernt. Die Dienste sehen 
 | `80`, `443` | traefik | nur mit `compose.prod.yaml` |
 | postgres, rabbitmq, keycloak | – | intern, nicht veröffentlicht |
 
+Netze: `edge` (Traefik und die HTTP-Dienste), `backend` (Datenbank, Queue, interne Dienste, keine Internetverbindung),
+`proxy` (nur Traefik und der Socket-Proxy). Alle Dienste laufen mit `no-new-privileges`, Speicherlimits und
+Root-Dateisystem nur lesbar, wo es geht. RabbitMQ läuft ohne Management-Oberfläche.
+
 Die Dienste sprechen über RabbitMQ miteinander. Das Routing-Präfix ist `veo.message.`
 und muss bei allen Diensten gleich sein.
 
