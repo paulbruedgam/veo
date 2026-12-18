@@ -35,36 +35,42 @@ jobs:
       matrix:
         include:
           - image: veo-backend
+            os_patch: true
             context: services/verinice-veo
             file: docker/verinice-veo/Dockerfile
             version_key: VEO_BACKEND_VERSION
             gradle_dir: services/verinice-veo
             gradle_task: ":veo-rest:bootJar"
           - image: veo-web
+            os_patch: true
             context: services/verinice-veo-web
             file: services/verinice-veo-web/Dockerfile
             version_key: VEO_WEB_VERSION
             gradle_dir: ""
             gradle_task: ""
           - image: veo-history
+            os_patch: false
             context: services/verinice-veo-history
             file: services/verinice-veo-history/Dockerfile
             version_key: VEO_HISTORY_VERSION
             gradle_dir: services/verinice-veo-history
             gradle_task: "bootJar"
           - image: veo-forms
+            os_patch: false
             context: services/verinice-veo-forms
             file: services/verinice-veo-forms/Dockerfile
             version_key: VEO_FORMS_VERSION
             gradle_dir: services/verinice-veo-forms
             gradle_task: "bootJar"
           - image: veo-accounts
+            os_patch: false
             context: services/verinice-veo-accounts
             file: services/verinice-veo-accounts/Dockerfile
             version_key: VEO_ACCOUNTS_VERSION
             gradle_dir: services/verinice-veo-accounts
             gradle_task: "bootJar"
           - image: veo-reporting
+            os_patch: true
             context: .
             file: docker/verinice-veo-reporting/Dockerfile
             version_key: VEO_REPORTING_VERSION
@@ -111,6 +117,15 @@ jobs:
             VEO_HISTORY_VERSION=${{ env.VEO_HISTORY_VERSION }}
             VEO_FORMS_VERSION=${{ env.VEO_FORMS_VERSION }}
             VEO_ACCOUNTS_VERSION=${{ env.VEO_ACCOUNTS_VERSION }}
+
+      - name: OS-Updates einspielen (apt)
+        if: matrix.os_patch
+        run: |
+          img="ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}"
+          user="$(docker inspect --format '{{.Config.User}}' "$img")"
+          docker build -f docker/os-patch/Dockerfile \
+            --build-arg BASE="$img" --build-arg ORIG_USER="${user:-root}" \
+            -t "$img" "$(mktemp -d)"
 
       - name: Trivy scan
         uses: aquasecurity/trivy-action@v0.36.0
