@@ -10,7 +10,7 @@ Den Quellcode von verinice.veo bearbeitest du in den Upstream-Repositories von S
 3. Vor dem Öffnen des PRs lokal prüfen:
    - `docker compose config --quiet` (mit `.env` aus `.env.example`)
    - `shellcheck scripts/*.sh`
-   - `hadolint` für Dockerfiles unter `docker/`
+   - `hadolint` für Dockerfiles unter `deploy/docker/`
 4. Der PR braucht einen grünen Lauf von „Build images“.
 
 ## Regeln

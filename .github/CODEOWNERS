@@ -1,5 +1,5 @@
 # Alle Änderungen gehen über den Maintainer.
 *                       @paulbruedgam
 /.github/workflows/     @paulbruedgam
-/docker/                @paulbruedgam
+/deploy/                @paulbruedgam
 /scripts/               @paulbruedgam

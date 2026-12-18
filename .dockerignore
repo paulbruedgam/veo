@@ -1,4 +1,4 @@
-# Kontext fuer Builds mit Repo-Root (z. B. docker/verinice-veo-reporting).
+# Kontext fuer Builds mit Repo-Root (z. B. deploy/docker/verinice-veo-reporting).
 .git
 .github
 .env
