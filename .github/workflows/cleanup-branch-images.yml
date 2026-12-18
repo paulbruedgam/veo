@@ -1,0 +1,83 @@
+name: Cleanup Branch-Images
+
+# Löscht kurzlebige Branch-Images (Tags branch-<name> und sha-<kurz-sha>) aus GHCR.
+# Versionsnummern (Release-Tags von main) werden nie gelöscht.
+# Auth: GITHUB_TOKEN mit packages: write. Falls GHCR das ablehnt, braucht es ein PAT
+# mit delete:packages als Secret.
+
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  delete:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Nur anzeigen, welche Versionen gelöscht würden'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: cleanup-branch-images
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OWNER: ${{ github.repository_owner }}
+      MAX_AGE_DAYS: '7'
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+    steps:
+      - name: Existierende Branches und Tag-Slugs ermitteln
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/branches" -q '.[].name' > branches.txt
+          : > branch_slugs.txt
+          while IFS= read -r b; do
+            printf '%s\n' "$b" | tr '[:upper:]' '[:lower:]' \
+              | sed -E 's/[^a-z0-9._-]+/-/g; s/^[-.]+//; s/[-.]+$//' | cut -c1-60 >> branch_slugs.txt
+          done < branches.txt
+          echo "Branches: $(wc -l < branches.txt), Slugs: $(wc -l < branch_slugs.txt)"
+
+      - name: Alte oder verwaiste Branch-Images bestimmen und löschen
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d "${MAX_AGE_DAYS} days ago" +%s)
+          echo "Modus: $([ "$DRY_RUN" = "true" ] && echo 'DRY-RUN (nichts wird gelöscht)' || echo 'LÖSCHEN')"
+          for img in veo-backend veo-forms veo-history veo-accounts veo-reporting veo-web; do
+            if ! gh api --paginate "users/$OWNER/packages/container/$img/versions" \
+                 -q '.[] | [.id, .created_at, ((.metadata.container.tags // []) | join(","))] | @tsv' \
+                 > "versions-$img.tsv"; then
+              echo "::warning::Paket $img konnte nicht gelesen werden"
+              continue
+            fi
+            while IFS=$'\t' read -r id created tags; do
+              [ -n "$tags" ] || continue
+              skip=false; gone=false
+              IFS=',' read -ra tagarr <<< "$tags"
+              for t in "${tagarr[@]}"; do
+                case "$t" in
+                  branch-*)
+                    grep -qxF "${t#branch-}" branch_slugs.txt || gone=true ;;
+                  sha-*) ;;
+                  *) skip=true ;;   # Release-Tag (Versionsnummer): nie anfassen
+                esac
+              done
+              $skip && continue
+              ts=$(date -u -d "$created" +%s)
+              if [ "$gone" = true ] || [ "$ts" -lt "$cutoff" ]; then
+                reason=$([ "$gone" = true ] && echo 'Branch existiert nicht mehr' || echo "älter als ${MAX_AGE_DAYS} Tage")
+                if [ "$DRY_RUN" = "true" ]; then
+                  echo "würde löschen: $img id=$id tags=$tags ($reason)"
+                else
+                  echo "lösche: $img id=$id tags=$tags ($reason)"
+                  gh api -X DELETE "users/$OWNER/packages/container/$img/versions/$id"
+                fi
+              fi
+            done < "versions-$img.tsv"
+          done
