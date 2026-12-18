@@ -1,0 +1,40 @@
+# NOTICE
+
+## Dieses Repository
+
+Dieses Repository stellt verinice.veo als Container-Stack bereit (Docker Compose, Keycloak-Realm-Vorlage,
+Konfigurations-Overrides, Skripte, Dockerfiles und CI-Workflows). Die Anwendungen selbst werden als
+Git-Submodule aus den oeffentlichen Repositories der SerNet GmbH eingebunden und unveraendert gebaut.
+
+Eigenleistung dieses Repositories (Compose-Datei, Skripte, Konfiguration, Dockerfiles, Workflows):
+Copyright (c) 2026 Paul Brüdgam. Lizenz: GNU Affero General Public License v3.0 (siehe LICENSE).
+
+## Eingebundene Komponenten
+
+Alle Anwendungen unter `services/` stehen unter der GNU Affero General Public License v3.0 (AGPL-3.0).
+
+| Pfad | Upstream | Gepinnt auf |
+|---|---|---|
+| services/verinice-veo | https://github.com/SerNet/verinice-veo | 0.87.0 |
+| services/verinice-veo-web | https://github.com/SerNet/verinice-veo-web | 1.54.0 |
+| services/verinice-veo-history | https://github.com/SerNet/verinice-veo-history | 0.82.0 |
+| services/verinice-veo-reporting | https://github.com/SerNet/verinice-veo-reporting | 0.78.0 |
+| services/verinice-veo-accounts | https://github.com/SerNet/verinice-veo-accounts | 0.65.0 |
+| services/verinice-veo-forms | https://github.com/SerNet/verinice-veo-forms | 0.81.0 |
+
+Copyright-Hinweis der Upstream-Projekte (NOTICE.md): verinice is Open Source Software.
+Copyright (c) 2016-2024 SerNet Service Network GmbH and its contributors.
+
+Weitere Infrastruktur-Images (nicht Teil dieses Repositories, sondern nur referenziert):
+- PostgreSQL (Lizenz: PostgreSQL License)
+- RabbitMQ (Lizenz: Mozilla Public License 2.0)
+- Keycloak (Lizenz: Apache License 2.0)
+- Eclipse Temurin (Lizenz: GPLv2 mit Classpath Exception)
+
+## Marken
+
+"SerNet" und "verinice" sind eingetragene Marken der SerNet GmbH in Deutschland und anderen Rechtsordnungen.
+Dieses Repository ist nicht von der SerNet GmbH autorisiert, unterstuetzt oder betrieben. Die Namen
+werden ausschliesslich beschreibend verwendet, um die eingebundene Software zu benennen.
+Bei abgeleiteten Werken gelten die Bedingungen aus den NOTICE-Dateien der Upstream-Projekte
+(Entfernung der Marken aus Oberflaeche und Dokumentation fuer Endnutzer).
