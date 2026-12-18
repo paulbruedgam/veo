@@ -70,7 +70,7 @@ jobs:
         include:
           - image: veo-backend
             context: services/verinice-veo
-            file: docker/verinice-veo/Dockerfile
+            file: deploy/docker/verinice-veo/Dockerfile
             version_key: VEO_BACKEND_VERSION
             gradle_dir: services/verinice-veo
             gradle_task: ":veo-rest:bootJar"
@@ -105,7 +105,7 @@ jobs:
             os_patch: false
           - image: veo-reporting
             context: .
-            file: docker/verinice-veo-reporting/Dockerfile
+            file: deploy/docker/verinice-veo-reporting/Dockerfile
             version_key: VEO_REPORTING_VERSION
             gradle_dir: services/verinice-veo-reporting
             gradle_task: "bootJar"
@@ -157,7 +157,7 @@ jobs:
         run: |
           img="ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}"
           user="$(docker inspect --format '{{.Config.User}}' "$img")"
-          docker build -f docker/os-patch/Dockerfile \
+          docker build -f deploy/docker/os-patch/Dockerfile \
             --build-arg BASE="$img" --build-arg ORIG_USER="${user:-root}" \
             -t "$img" "$(mktemp -d)"
 

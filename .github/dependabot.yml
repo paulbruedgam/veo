@@ -11,15 +11,15 @@ updates:
 
   # Base-Images der eigenen Dockerfiles
   - package-ecosystem: docker
-    directory: "/docker/verinice-veo"
+    directory: "/deploy/docker/verinice-veo"
     schedule:
       interval: weekly
   - package-ecosystem: docker
-    directory: "/docker/verinice-veo-reporting"
+    directory: "/deploy/docker/verinice-veo-reporting"
     schedule:
       interval: weekly
   - package-ecosystem: docker
-    directory: "/docker/os-patch"
+    directory: "/deploy/docker/os-patch"
     schedule:
       interval: weekly
 

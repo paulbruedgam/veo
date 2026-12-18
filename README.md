@@ -11,10 +11,10 @@ steht in keiner Verbindung zur SerNet GmbH (siehe [Marken](#marken)).
 
 - `services/` – Upstream-Repositories als Git-Submodule, auf gepinnte Versionen festgelegt
 - `compose.yaml` – Stack mit allen Diensten und Infrastruktur
-- `config/` – Konfigurations-Overrides je Dienst (werden als `application.properties` eingebunden)
-- `keycloak/` – Realm-Vorlage `verinice-veo` (ohne Schlüssel und Secrets, Keycloak erzeugt sie beim Import)
-- `db/init/` – Anlage der zusätzlichen Datenbanken für History und Forms
-- `docker/` – Dockerfiles für Backend, Reporting und OS-Patch-Schicht
+- `deploy/config/` – Konfigurations-Overrides je Dienst (werden als `application.properties` eingebunden)
+- `deploy/keycloak/` – Realm-Vorlage `verinice-veo` (ohne Schlüssel und Secrets, Keycloak erzeugt sie beim Import)
+- `deploy/db/init/` – Anlage der zusätzlichen Datenbanken für History und Forms
+- `deploy/docker/` – Dockerfiles für Backend, Reporting und OS-Patch-Schicht
 - `scripts/setup-env.sh` – erzeugt die `.env` mit zufälligen Secrets
 - `versions.env` – zentrale Versionspins für Images und CI
 - `.github/workflows/` – Image-Build, Sicherheitsprüfung und Wochen-Scan
@@ -74,11 +74,11 @@ Die Anwendung ist für lokale Tests gedacht. Für den Serverbetrieb siehe [Produ
 **Secrets und Versionen** stehen in der `.env`. Vorlage ist `.env.example`. `scripts/setup-env.sh` füllt sie
 aus. Die `.env` ist per `.gitignore` vom Commit ausgeschlossen.
 
-**Dienstkonfiguration** liegt in `config/*.properties`. Diese Dateien werden in den Container nach
+**Dienstkonfiguration** liegt in `deploy/config/*.properties`. Diese Dateien werden in den Container nach
 `/app/config/application.properties` eingebunden. Enthalten sind Datenbank-URLs, Issuer und JWK-Adressen,
 Routing-Präfixe und CORS-Ursprünge. Passwörter kommen nie aus diesen Dateien, sondern aus der `.env`.
 
-**Realm:** Die Vorlage in `keycloak/verinice-veo-realm.json` enthält Clients, Rollen und Gruppen. Schlüssel und
+**Realm:** Die Vorlage in `deploy/keycloak/verinice-veo-realm.json` enthält Clients, Rollen und Gruppen. Schlüssel und
 Client-Secrets sind entfernt. Keycloak erzeugt sie beim ersten Import.
 
 ## Versionen und Pins
@@ -121,7 +121,7 @@ Dieser Stack ist für Tests gebaut. Vor einem Betrieb mit echten Daten ist minde
 
 - **Keycloak:** `start-dev` durch `start` mit TLS ersetzen, eigener Hostname (`KC_HOSTNAME`), Admin-Zugang absichern.
 - **Reverse Proxy mit TLS** vor Web, Backend und den übrigen Diensten. Alle Adressen in `compose.yaml`
-  und `config/*.properties` anpassen (derzeit `localhost`).
+  und `deploy/config/*.properties` anpassen (derzeit `localhost`).
 - **Redirect-URIs und Web-Origins** im Realm-Client `veo-on-premise` auf die echte Domain setzen.
 - **Secrets:** Passwörter in der `.env` rotieren. Die `.env` nie committen.
 - **Images öffentlich oder mit Login:** Die GHCR-Pakete müssen auf dem Server ladbar sein.
