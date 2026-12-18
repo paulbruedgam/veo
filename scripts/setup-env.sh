@@ -15,9 +15,7 @@ EXAMPLE_FILE=".env.example"
 VERSIONS_FILE="versions.env"
 PLACEHOLDER="change-me"
 
-for cmd in openssl; do
-  command -v "$cmd" >/dev/null 2>&1 || { echo "Fehlt: $cmd" >&2; exit 1; }
-done
+command -v openssl >/dev/null 2>&1 || { echo "Fehlt: openssl" >&2; exit 1; }
 for f in "$EXAMPLE_FILE" "$VERSIONS_FILE"; do
   [[ -f "$f" ]] || { echo "Fehlt: $f" >&2; exit 1; }
 done
