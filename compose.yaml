@@ -1,10 +1,51 @@
 name: veo
 
-# Kern-Stack: PostgreSQL, RabbitMQ, Keycloak, veo-rest (Backend), veo-web (Frontend).
-# Start: cp .env.example .env && docker compose up -d --build
-# Web:   http://localhost:8080   Backend: http://localhost:8070   Keycloak: http://localhost:8180/auth
+# verinice.veo Stack: Traefik als einziger Einstiegspunkt, Pfad-Routing auf einem Host.
+# Lokal (HTTP):   cp .env.example .env && ./scripts/setup-env.sh   (VEO_DOMAIN=localhost, VEO_PUBLIC_URL=http://localhost:8080)
+#                 docker compose up -d
+# Produktion:     docker compose -f compose.yaml -f compose.prod.yaml up -d   (HTTPS, Let's Encrypt HTTP-01)
+#
+# Routen (Host = VEO_DOMAIN):
+#   /              Web
+#   /api           Backend (veo-rest)
+#   /api/forms     Forms         /api/history   History
+#   /api/reporting Reporting     /api/accounts  Accounts
+#   /auth          Keycloak
+
+x-veo-public: &veo-public
+  VEO_PUBLIC_URL: ${VEO_PUBLIC_URL:?set in .env}
 
 services:
+  docker-socket-proxy:
+    # Liest nur Container- und Netzwerk-Informationen fuer Traefik. Kein direkter Socket-Zugriff fuer Traefik.
+    image: tecnativa/docker-socket-proxy:v0.4.1
+    environment:
+      CONTAINERS: 1
+      NETWORKS: 1
+      EVENTS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+
+  traefik:
+    image: traefik:v3.7.9
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.endpoint=tcp://docker-socket-proxy:2375
+      - --entrypoints.web.address=:80
+      - --api.dashboard=false
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --log.level=INFO
+    ports:
+      - "127.0.0.1:${VEO_HTTP_PORT:-8080}:80"
+    volumes:
+      - ./deploy/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+    depends_on:
+      - docker-socket-proxy
+    restart: unless-stopped
+
   postgres:
     image: postgres:18.6
     environment:
@@ -35,13 +76,19 @@ services:
     image: quay.io/keycloak/keycloak:26.8.3
     command: start-dev --import-realm
     environment:
+      <<: *veo-public
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?set in .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set in .env}
       KC_HTTP_RELATIVE_PATH: /auth
+      KC_HOSTNAME_URL: ${VEO_PUBLIC_URL}/auth
+      KC_PROXY_HEADERS: xforwarded
     volumes:
       - ./deploy/keycloak/verinice-veo-realm.json:/opt/keycloak/data/import/verinice-veo-realm.json:ro
-    ports:
-      - "8180:8080"
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.veo-keycloak.rule: Host(`${VEO_DOMAIN:?set in .env}`) && PathPrefix(`/auth`)
+      traefik.http.routers.veo-keycloak.middlewares: veo-auth-ratelimit@file
+      traefik.http.services.veo-keycloak.loadbalancer.server.port: "8080"
     restart: unless-stopped
 
   veo-rest:
@@ -50,6 +97,7 @@ services:
     #   docker build -f deploy/docker/verinice-veo/Dockerfile -t ${REGISTRY}/veo-backend:${VEO_BACKEND_VERSION} services/verinice-veo
     image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-backend:${VEO_BACKEND_VERSION:-local}
     environment:
+      <<: *veo-public
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/veo
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
@@ -57,12 +105,16 @@ services:
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
-      # Token-Issuer muss dem Browser-Hostname entsprechen, JWKs holt der Container intern.
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8180/auth/realms/verinice-veo
+      # Token-Issuer muss der oeffentlichen URL entsprechen, JWKs holt der Container intern.
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${VEO_PUBLIC_URL}/auth/realms/verinice-veo
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/auth/realms/verinice-veo/protocol/openid-connect/certs
-      VEO_CORS_ORIGINS: http://localhost:8080
-    ports:
-      - "8070:8070"
+      VEO_CORS_ORIGINS: ${VEO_PUBLIC_URL}
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.veo-api.rule: Host(`${VEO_DOMAIN}`) && PathPrefix(`/api`)
+      traefik.http.routers.veo-api.middlewares: veo-api-strip@docker
+      traefik.http.middlewares.veo-api-strip.stripprefix.prefixes: /api
+      traefik.http.services.veo-api.loadbalancer.server.port: "8070"
     depends_on:
       postgres:
         condition: service_healthy
@@ -77,19 +129,21 @@ services:
       context: ./services/verinice-veo-web
     image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-web:${VEO_WEB_VERSION:-local}
     environment:
-      VEO_DEFAULT_API_URL: http://localhost:8070
-      VEO_FORMS_API_URL: http://localhost:8083
-      VEO_HISTORY_API_URL: http://localhost:8084
-      VEO_REPORTING_API_URL: http://localhost:8081
-      VEO_ACCOUNTS_API_URL: http://localhost:8099
-      VEO_ACCOUNT_PATH: http://localhost:8080
-      VEO_OIDC_URL: http://localhost:8180/auth
+      VEO_DEFAULT_API_URL: ${VEO_PUBLIC_URL}/api
+      VEO_FORMS_API_URL: ${VEO_PUBLIC_URL}/api/forms
+      VEO_HISTORY_API_URL: ${VEO_PUBLIC_URL}/api/history
+      VEO_REPORTING_API_URL: ${VEO_PUBLIC_URL}/api/reporting
+      VEO_ACCOUNTS_API_URL: ${VEO_PUBLIC_URL}/api/accounts
+      VEO_ACCOUNT_PATH: ${VEO_PUBLIC_URL}
+      VEO_OIDC_URL: ${VEO_PUBLIC_URL}/auth
       VEO_OIDC_REALM: verinice-veo
       VEO_OIDC_CLIENT: veo-on-premise
-      VEO_OIDC_ACCOUNT_APPLICATION: http://localhost:8180/auth/realms/verinice-veo/account
+      VEO_OIDC_ACCOUNT_APPLICATION: ${VEO_PUBLIC_URL}/auth/realms/verinice-veo/account
       VEO_HIDE_SERNET_REFERENCES: "false"
-    ports:
-      - "8080:80"
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.veo-web.rule: Host(`${VEO_DOMAIN}`)
+      traefik.http.services.veo-web.loadbalancer.server.port: "80"
     depends_on:
       - veo-rest
       - veo-history
@@ -102,14 +156,19 @@ services:
   veo-history:
     image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-history:${VEO_HISTORY_VERSION:-local}
     environment:
+      <<: *veo-public
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
     volumes:
       - ./deploy/config/history.properties:/app/config/application.properties:ro
-    ports:
-      - "8084:8084"
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.veo-history.rule: Host(`${VEO_DOMAIN}`) && PathPrefix(`/api/history`)
+      traefik.http.routers.veo-history.middlewares: veo-history-strip@docker
+      traefik.http.middlewares.veo-history-strip.stripprefix.prefixes: /api/history
+      traefik.http.services.veo-history.loadbalancer.server.port: "8084"
     depends_on:
       postgres:
         condition: service_healthy
@@ -120,6 +179,7 @@ services:
   veo-forms:
     image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-forms:${VEO_FORMS_VERSION:-local}
     environment:
+      <<: *veo-public
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
@@ -127,8 +187,12 @@ services:
       VEO_FORMS_ETAG_SALT: ${VEO_FORMS_ETAG_SALT:?set in .env}
     volumes:
       - ./deploy/config/forms.properties:/app/config/application.properties:ro
-    ports:
-      - "8083:8080"
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.veo-forms.rule: Host(`${VEO_DOMAIN}`) && PathPrefix(`/api/forms`)
+      traefik.http.routers.veo-forms.middlewares: veo-forms-strip@docker
+      traefik.http.middlewares.veo-forms-strip.stripprefix.prefixes: /api/forms
+      traefik.http.services.veo-forms.loadbalancer.server.port: "8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -139,13 +203,18 @@ services:
   veo-accounts:
     image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-accounts:${VEO_ACCOUNTS_VERSION:-local}
     environment:
+      <<: *veo-public
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       VEO_ACCOUNTS_KEYCLOAK_CLIENTS_SERVICE_SECRET: ${VEO_ACCOUNTS_KEYCLOAK_CLIENTS_SERVICE_SECRET:?set in .env}
     volumes:
       - ./deploy/config/accounts.properties:/app/config/application.properties:ro
-    ports:
-      - "8099:8099"
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.veo-accounts.rule: Host(`${VEO_DOMAIN}`) && PathPrefix(`/api/accounts`)
+      traefik.http.routers.veo-accounts.middlewares: veo-accounts-strip@docker
+      traefik.http.middlewares.veo-accounts-strip.stripprefix.prefixes: /api/accounts
+      traefik.http.services.veo-accounts.loadbalancer.server.port: "8099"
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -155,10 +224,16 @@ services:
 
   veo-reporting:
     image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-reporting:${VEO_REPORTING_VERSION:-local}
+    environment:
+      <<: *veo-public
     volumes:
       - ./deploy/config/reporting.properties:/app/config/application.properties:ro
-    ports:
-      - "8081:8080"
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.veo-reporting.rule: Host(`${VEO_DOMAIN}`) && PathPrefix(`/api/reporting`)
+      traefik.http.routers.veo-reporting.middlewares: veo-reporting-strip@docker
+      traefik.http.middlewares.veo-reporting-strip.stripprefix.prefixes: /api/reporting
+      traefik.http.services.veo-reporting.loadbalancer.server.port: "8080"
     depends_on:
       - veo-rest
     restart: unless-stopped

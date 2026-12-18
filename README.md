@@ -10,7 +10,9 @@ steht in keiner Verbindung zur SerNet GmbH (siehe [Marken](#marken)).
 ## Inhalt
 
 - `services/` – Upstream-Repositories als Git-Submodule, auf gepinnte Versionen festgelegt
-- `compose.yaml` – Stack mit allen Diensten und Infrastruktur
+- `compose.yaml` – Stack mit allen Diensten, Traefik als Einstiegspunkt (lokal per HTTP)
+- `compose.prod.yaml` – Overlay für den Betrieb: HTTPS mit Let's Encrypt (HTTP-01) und Security-Header
+- `deploy/traefik/dynamic.yml` – Traefik-Middlewares (Security-Header, Rate-Limit für Keycloak)
 - `deploy/config/` – Konfigurations-Overrides je Dienst (werden als `application.properties` eingebunden)
 - `deploy/keycloak/` – Realm-Vorlage `verinice-veo` (ohne Schlüssel und Secrets, Keycloak erzeugt sie beim Import)
 - `deploy/db/init/` – Anlage der zusätzlichen Datenbanken für History und Forms
@@ -19,19 +21,28 @@ steht in keiner Verbindung zur SerNet GmbH (siehe [Marken](#marken)).
 - `versions.env` – zentrale Versionspins für Images und CI
 - `.github/workflows/` – Image-Build, Sicherheitsprüfung und Wochen-Scan
 
-## Dienste und Ports
+## Dienste, Routen und Ports
 
-| Dienst | Zweck | Port (Host) |
+Alle Dienste laufen hinter Traefik. Nur Traefik ist vom Host erreichbar.
+Alle Pfade liegen auf dem Host `VEO_DOMAIN`.
+
+| Pfad | Dienst | Hinweis |
 |---|---|---|
-| veo-web | Browser-Oberfläche | 8080 |
-| veo-rest | Backend-API (Kern) | 8070 |
-| veo-reporting | Berichte (PDF und weitere Formate) | 8081 |
-| veo-forms | Formularvorlagen | 8083 |
-| veo-history | Änderungshistorie | 8084 |
-| veo-accounts | Benutzerverwaltung | 8099 |
-| keycloak | Anmeldung und Autorisierung (OIDC) | 8180 |
-| postgres | Datenbanken | intern |
-| rabbitmq | Ereignisse zwischen den Diensten | intern (Management-UI nicht veröffentlicht) |
+| `/` | veo-web | Browser-Oberfläche |
+| `/api` | veo-rest | Backend-API (Kern) |
+| `/api/forms` | veo-forms | Formularvorlagen |
+| `/api/history` | veo-history | Änderungshistorie |
+| `/api/reporting` | veo-reporting | Berichte |
+| `/api/accounts` | veo-accounts | Benutzerverwaltung |
+| `/auth` | keycloak | Anmeldung und Autorisierung (OIDC) |
+
+Der Präfix (`/api/...`) wird vor der Weiterleitung entfernt. Die Dienste sehen also dieselben Pfade wie vorher.
+
+| Port (Host) | Dienst | Hinweis |
+|---|---|---|
+| `127.0.0.1:8080` | traefik | nur lokal, `VEO_HTTP_PORT` ändert den Port |
+| `80`, `443` | traefik | nur mit `compose.prod.yaml` |
+| postgres, rabbitmq, keycloak | – | intern, nicht veröffentlicht |
 
 Die Dienste sprechen über RabbitMQ miteinander. Das Routing-Präfix ist `veo.message.`
 und muss bei allen Diensten gleich sein.
@@ -57,15 +68,32 @@ docker compose pull
 docker compose up -d
 ```
 
+Die `.env` enthält `VEO_DOMAIN` und `VEO_PUBLIC_URL`. Für lokale Tests ist `VEO_DOMAIN=localhost` gesetzt,
+dann läuft der Stack unter `http://localhost:8080`:
+
+```bash
+VEO_DOMAIN=localhost ./scripts/setup-env.sh
+```
+
+### Produktivbetrieb (HTTPS)
+
+```bash
+VEO_DOMAIN=veo.example.de ./scripts/setup-env.sh   # VEO_ACME_EMAIL in der .env setzen
+docker compose -f compose.yaml -f compose.prod.yaml up -d
+```
+
+Voraussetzungen: DNS-Eintrag für `VEO_DOMAIN` zeigt auf den Server, Ports 80 und 443 sind erreichbar.
+Let's Encrypt prüft über HTTP-01 auf Port 80.
+
 Danach:
 
-1. Keycloak öffnen: `http://localhost:8180/auth/admin` (Benutzer und Passwort aus der `.env`).
+1. Keycloak öffnen: `$VEO_PUBLIC_URL/auth/admin` (Benutzer und Passwort aus der `.env`).
 2. Das Realm `verinice-veo` ist beim ersten Start automatisch importiert.
 3. Einen Benutzer im Realm anlegen.
 4. Das Secret des Clients `veo-accounts` unter *Clients → veo-accounts → Credentials* auslesen und als
    `VEO_ACCOUNTS_KEYCLOAK_CLIENTS_SERVICE_SECRET` in die `.env` eintragen. Danach
    `docker compose up -d veo-accounts` ausführen.
-5. Web-Oberfläche öffnen: `http://localhost:8080`
+5. Web-Oberfläche öffnen: `$VEO_PUBLIC_URL`
 
 Die Anwendung ist für lokale Tests gedacht. Für den Serverbetrieb siehe [Produktivbetrieb](#produktivbetrieb).
 
@@ -119,13 +147,16 @@ Sicherheitsrelevante Entscheidungen:
 
 Dieser Stack ist für Tests gebaut. Vor einem Betrieb mit echten Daten ist mindestens Folgendes nötig:
 
-- **Keycloak:** `start-dev` durch `start` mit TLS ersetzen, eigener Hostname (`KC_HOSTNAME`), Admin-Zugang absichern.
-- **Reverse Proxy mit TLS** vor Web, Backend und den übrigen Diensten. Alle Adressen in `compose.yaml`
-  und `deploy/config/*.properties` anpassen (derzeit `localhost`).
-- **Redirect-URIs und Web-Origins** im Realm-Client `veo-on-premise` auf die echte Domain setzen.
+- **Umgesetzt mit `compose.prod.yaml`:** HTTPS über Traefik mit Let's Encrypt (HTTP-01), Keycloak mit `start`,
+  Security-Header, Rate-Limit für `/auth`, Traefik-Dashboard aus.
+- **Domain:** `VEO_DOMAIN` setzen (DNS muss auf den Server zeigen). Alle Adressen werden daraus abgeleitet.
+  Die Realm-Vorlage nutzt `${env.VEO_PUBLIC_URL}` für Redirect-URIs und Web-Origins. Das bitte beim ersten
+  Start prüfen (Keycloak-Log und Client `veo-on-premise`).
+- **Anderer Reverse Proxy:** Möglich. Die Routen stehen in der Tabelle oben, die Präfixe werden vom Proxy entfernt.
+  Die Labels in `compose.yaml` müssten dann nach der Konfiguration des Proxys angepasst werden.
+- **Backups** für die Volumes `pgdata`, `letsencrypt` und die Keycloak-Daten.
 - **Secrets:** Passwörter in der `.env` rotieren. Die `.env` nie committen.
 - **Images öffentlich oder mit Login:** Die GHCR-Pakete müssen auf dem Server ladbar sein.
-- **Backups** für die Volumes `pgdata` und die Keycloak-Daten.
 
 ## Sicherheit melden
 
