@@ -738,7 +738,7 @@
   "requiredCredentials": [
     "password"
   ],
-  "passwordPolicy": "notUsername(undefined) and notEmail(undefined) and length(8) and passwordBlacklist(10-million-password-list-top-1000000-normalized.txt)",
+  "passwordPolicy": "notUsername(undefined) and notEmail(undefined) and length(8)",
   "otpPolicyType": "totp",
   "otpPolicyAlgorithm": "HmacSHA1",
   "otpPolicyInitialCounter": 0,
