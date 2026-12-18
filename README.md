@@ -120,7 +120,7 @@ Client-Secrets sind entfernt. Keycloak erzeugt sie beim ersten Import.
 
 - Anwendungen: Tags in `versions.env` und Submodule auf denselben Tag.
 - Infrastruktur: `postgres:18.6`, `rabbitmq:4.4.2` (ohne Management-Plugin), `quay.io/keycloak/keycloak:26.8.3`.
-- **PostgreSQL 17 → 18:** Ein bestehendes `pgdata`-Volume aus PostgreSQL 17 startet mit 18 nicht. Vor einem Update mit Daten `pg_dumpall` oder `pg_upgrade` nutzen.
+- **PostgreSQL 17 → 18:** Das Volume `pgdata` ist auf `/var/lib/postgresql` gemountet (Vorgabe ab PostgreSQL 18). Ein Volume aus PostgreSQL 17 startet mit 18 nicht. Vor einem Update mit Daten `pg_dumpall` oder `pg_upgrade` nutzen.
 - Base-Images der eigenen Dockerfiles: `gcr.io/distroless/java25-debian13:nonroot` (Digest gepinnt, identisch zu den Upstream-Images).
 - GitHub Actions sind auf Commit-SHAs gepinnt. Dependabot pflegt die Pins (`.github/dependabot.yml`).
 
