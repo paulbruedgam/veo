@@ -16,7 +16,7 @@ steht in keiner Verbindung zur SerNet GmbH (siehe [Marken](#marken)).
 - `deploy/config/` – Konfigurations-Overrides je Dienst (werden als `application.properties` eingebunden)
 - `deploy/keycloak/` – Realm-Vorlage `verinice-veo` (ohne Schlüssel und Secrets, Keycloak erzeugt sie beim Import)
 - `deploy/db/init/` – Anlage der zusätzlichen Datenbanken für History und Forms
-- `deploy/docker/` – Dockerfiles für Backend, Reporting und OS-Patch-Schicht
+- `deploy/docker/` – Dockerfiles für Backend und Reporting (Distroless) sowie die OS-Patch-Schicht für Web
 - `scripts/setup-env.sh` – erzeugt die `.env` mit zufälligen Secrets
 - `versions.env` – zentrale Versionspins für Images und CI
 - `.github/workflows/` – Image-Build, Sicherheitsprüfung und Wochen-Scan
@@ -114,7 +114,7 @@ Client-Secrets sind entfernt. Keycloak erzeugt sie beim ersten Import.
 - Anwendungen: Tags in `versions.env` und Submodule auf denselben Tag.
 - Infrastruktur: `postgres:18.6`, `rabbitmq:4.4.2-management`, `quay.io/keycloak/keycloak:26.8.3`.
 - **PostgreSQL 17 → 18:** Ein bestehendes `pgdata`-Volume aus PostgreSQL 17 startet mit 18 nicht. Vor einem Update mit Daten `pg_dumpall` oder `pg_upgrade` nutzen.
-- Base-Images der eigenen Dockerfiles: `eclipse-temurin:27.0.1.1_4-jre`.
+- Base-Images der eigenen Dockerfiles: `gcr.io/distroless/java25-debian13:nonroot` (Digest gepinnt, identisch zu den Upstream-Images).
 - GitHub Actions sind auf Commit-SHAs gepinnt. Dependabot pflegt die Pins (`.github/dependabot.yml`).
 
 ## Versionen aktualisieren
@@ -132,15 +132,17 @@ Die Workflows liegen unter `.github/workflows/`:
 
 - **Build images:** Lint der Dockerfiles mit hadolint, dann pro Dienst JAR-Build, Image-Build, Trivy-Scan und
   Push nach GHCR. Ein Scan mit CRITICAL- oder HIGH-Findings mit verfügbarem Fix bricht den Build ab.
-  Apt-basierte Images bekommen vor dem Scan ein `apt upgrade`.
+  Nur das Web-Image (Ubuntu-/Alpine-basiert) bekommt vor dem Scan ein `apt upgrade`.
 - **Weekly image scan:** Montags 03:17 UTC werden die aktuellen Images aus GHCR erneut mit Trivy geprüft.
 - **Validate:** `docker compose config` und shellcheck für `scripts/setup-env.sh` laufen vor dem Build.
 - Doku-Änderungen (`*.md`, LICENSE, NOTICE) lösen keinen Build aus.
 
 Sicherheitsrelevante Entscheidungen:
 
-- Das Ubuntu-Basisimage von `veo-backend` und `veo-reporting` enthält `/usr/bin/pebble`. Das Binary wird im
-  OS-Patch-Schritt entfernt, weil es zu verinice.veo nicht gehört und eine Go-stdlib-CVE mitbringt.
+- `veo-backend` und `veo-reporting` laufen auf Distroless: keine Shell, kein Paketmanager, kein `pebble`.
+  Dadurch entfällt der OS-Patch-Schritt für diese beiden Images.
+- **Offen:** PDF-Export von `veo-reporting` (openhtmltopdf) braucht Schriften. Distroless hat keine
+  Systemschriften. Vor dem Produktivbetrieb PDF-Export auf dem Server testen.
 - Das Upstream-Webimage ist auf einen Digest gepinnt und wird unverändert gebaut.
 
 ## Produktivbetrieb
