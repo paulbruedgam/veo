@@ -11,7 +11,7 @@ services:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false
       - --providers.docker.endpoint=tcp://docker-socket-proxy:2375
-      - --providers.docker.network=edge
+      - --providers.docker.network=veo-edge
       - --providers.file.filename=/etc/traefik/dynamic.yml
       - --api.dashboard=false
       - --log.level=INFO
