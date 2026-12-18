@@ -10,7 +10,7 @@ steht in keiner Verbindung zur SerNet GmbH (siehe [Marken](#marken)).
 ## Inhalt
 
 - `services/` – Upstream-Repositories als Git-Submodule, auf gepinnte Versionen festgelegt
-- `docker-compose.yml` – Stack mit allen Diensten und Infrastruktur
+- `compose.yaml` – Stack mit allen Diensten und Infrastruktur
 - `config/` – Konfigurations-Overrides je Dienst (werden als `application.properties` eingebunden)
 - `keycloak/` – Realm-Vorlage `verinice-veo` (ohne Schlüssel und Secrets, Keycloak erzeugt sie beim Import)
 - `db/init/` – Anlage der zusätzlichen Datenbanken für History und Forms
@@ -84,8 +84,9 @@ Client-Secrets sind entfernt. Keycloak erzeugt sie beim ersten Import.
 ## Versionen und Pins
 
 - Anwendungen: Tags in `versions.env` und Submodule auf denselben Tag.
-- Infrastruktur: `postgres:17.12`, `rabbitmq:4.4.1-management`, `quay.io/keycloak/keycloak:26.8.3`.
-- Base-Images der eigenen Dockerfiles: `eclipse-temurin:25.0.3_9-jre`.
+- Infrastruktur: `postgres:18.6`, `rabbitmq:4.4.2-management`, `quay.io/keycloak/keycloak:26.8.3`.
+- **PostgreSQL 17 → 18:** Ein bestehendes `pgdata`-Volume aus PostgreSQL 17 startet mit 18 nicht. Vor einem Update mit Daten `pg_dumpall` oder `pg_upgrade` nutzen.
+- Base-Images der eigenen Dockerfiles: `eclipse-temurin:27.0.1.1_4-jre`.
 - GitHub Actions sind auf Commit-SHAs gepinnt. Dependabot pflegt die Pins (`.github/dependabot.yml`).
 
 ## Versionen aktualisieren
@@ -119,7 +120,7 @@ Sicherheitsrelevante Entscheidungen:
 Dieser Stack ist für Tests gebaut. Vor einem Betrieb mit echten Daten ist mindestens Folgendes nötig:
 
 - **Keycloak:** `start-dev` durch `start` mit TLS ersetzen, eigener Hostname (`KC_HOSTNAME`), Admin-Zugang absichern.
-- **Reverse Proxy mit TLS** vor Web, Backend und den übrigen Diensten. Alle Adressen in `docker-compose.yml`
+- **Reverse Proxy mit TLS** vor Web, Backend und den übrigen Diensten. Alle Adressen in `compose.yaml`
   und `config/*.properties` anpassen (derzeit `localhost`).
 - **Redirect-URIs und Web-Origins** im Realm-Client `veo-on-premise` auf die echte Domain setzen.
 - **Secrets:** Passwörter in der `.env` rotieren. Die `.env` nie committen.
