@@ -85,7 +85,7 @@ Client-Secrets sind entfernt. Keycloak erzeugt sie beim ersten Import.
 
 - Anwendungen: Tags in `versions.env` und Submodule auf denselben Tag.
 - Infrastruktur: `postgres:17.12`, `rabbitmq:4.4.1-management`, `quay.io/keycloak/keycloak:26.8.3`.
-- Base-Images der eigenen Dockerfiles: `eclipse-temurin:25.0.5_1-jre`.
+- Base-Images der eigenen Dockerfiles: `eclipse-temurin:25.0.3_9-jre`.
 - GitHub Actions sind auf Commit-SHAs gepinnt. Dependabot pflegt die Pins (`.github/dependabot.yml`).
 
 ## Versionen aktualisieren
