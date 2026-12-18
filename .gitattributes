@@ -1,0 +1,5 @@
+# Einheitliche Zeilenenden (LF), damit Skripte und Compose-Dateien auf allen Systemen laufen.
+* text=auto eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

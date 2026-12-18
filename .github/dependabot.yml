@@ -1,0 +1,30 @@
+version: 2
+updates:
+  # Actions in den Workflows (SHA-gepinnt, Dependabot aktualisiert SHA und Kommentar)
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Base-Images der eigenen Dockerfiles
+  - package-ecosystem: docker
+    directory: "/docker/verinice-veo"
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: "/docker/verinice-veo-reporting"
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: "/docker/os-patch"
+    schedule:
+      interval: weekly
+
+  # Images in docker-compose.yml (Postgres, RabbitMQ)
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: weekly

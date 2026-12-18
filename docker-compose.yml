@@ -6,7 +6,7 @@ name: veo
 
 services:
   postgres:
-    image: postgres:17
+    image: postgres:17.12
     environment:
       POSTGRES_DB: veo
       POSTGRES_USER: ${POSTGRES_USER:?set in .env}
@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
 
   rabbitmq:
-    image: rabbitmq:4-management
+    image: rabbitmq:4.4.1-management
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set in .env}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set in .env}

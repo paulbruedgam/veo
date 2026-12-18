@@ -1,0 +1,9 @@
+# Kontext fuer Builds mit Repo-Root (z. B. docker/verinice-veo-reporting).
+.git
+.github
+.env
+.env.*
+!.env.example
+*.md
+services/*
+!services/verinice-veo-reporting

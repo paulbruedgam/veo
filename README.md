@@ -81,6 +81,13 @@ Routing-Präfixe und CORS-Ursprünge. Passwörter kommen nie aus diesen Dateien,
 **Realm:** Die Vorlage in `keycloak/verinice-veo-realm.json` enthält Clients, Rollen und Gruppen. Schlüssel und
 Client-Secrets sind entfernt. Keycloak erzeugt sie beim ersten Import.
 
+## Versionen und Pins
+
+- Anwendungen: Tags in `versions.env` und Submodule auf denselben Tag.
+- Infrastruktur: `postgres:17.12`, `rabbitmq:4.4.1-management`, `quay.io/keycloak/keycloak:26.8.3`.
+- Base-Images der eigenen Dockerfiles: `eclipse-temurin:25.0.5_1-jre`.
+- GitHub Actions sind auf Commit-SHAs gepinnt. Dependabot pflegt die Pins (`.github/dependabot.yml`).
+
 ## Versionen aktualisieren
 
 1. `versions.env` auf die gewünschten Tags setzen.
@@ -98,6 +105,8 @@ Die Workflows liegen unter `.github/workflows/`:
   Push nach GHCR. Ein Scan mit CRITICAL- oder HIGH-Findings mit verfügbarem Fix bricht den Build ab.
   Apt-basierte Images bekommen vor dem Scan ein `apt upgrade`.
 - **Weekly image scan:** Montags 03:17 UTC werden die aktuellen Images aus GHCR erneut mit Trivy geprüft.
+- **Validate:** `docker compose config` und shellcheck für `scripts/setup-env.sh` laufen vor dem Build.
+- Doku-Änderungen (`*.md`, LICENSE, NOTICE) lösen keinen Build aus.
 
 Sicherheitsrelevante Entscheidungen:
 
@@ -119,7 +128,8 @@ Dieser Stack ist für Tests gebaut. Vor einem Betrieb mit echten Daten ist minde
 
 ## Sicherheit melden
 
-Sicherheitslücken in verinice.veo selbst bitte an SerNet melden (siehe `SECURITY.md` in den Upstream-Repositories).
+Sicherheitslücken in diesem Repository bitte über die private Meldefunktion von GitHub melden (siehe [SECURITY.md](SECURITY.md)).
+Sicherheitslücken in verinice.veo selbst gehören an die SerNet GmbH bzw. in die Upstream-Repositories.
 Fragen zu diesem Compose-Setup gehören in die Issues dieses Repositories.
 
 ## Lizenz

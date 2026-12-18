@@ -1,6 +1,6 @@
 # Reporting (veo-reporting), Runtime-Image.
 # JAR wird vorher im CI gebaut (./gradlew bootJar). Kontext: services/verinice-veo-reporting
-FROM eclipse-temurin:25-jre
+FROM eclipse-temurin:25.0.5_1-jre
 RUN useradd --system --uid 10001 veo
 LABEL org.opencontainers.image.licenses="AGPL-3.0"
 LABEL org.opencontainers.image.source="https://github.com/SerNet/verinice-veo-reporting"

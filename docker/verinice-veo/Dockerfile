@@ -2,7 +2,7 @@
 # Das JAR wird vorher im CI gebaut (./gradlew :veo-rest:bootJar), weil das
 # .dockerignore des Upstream-Repos nur veo-rest/build/libs durchlaesst.
 # Kontext: services/verinice-veo
-FROM eclipse-temurin:25-jre
+FROM eclipse-temurin:25.0.5_1-jre
 RUN useradd --system --uid 10001 veo
 WORKDIR /app
 COPY veo-rest/build/libs/ /tmp/libs/
