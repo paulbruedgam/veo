@@ -853,7 +853,6 @@
       "enabled": true,
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "**********",
       "redirectUris": [
         "http://localhost:3000/*",
         "/realms/verinice-veo/account/*"
@@ -1032,7 +1031,6 @@
       "enabled": true,
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "**********",
       "redirectUris": [],
       "webOrigins": [],
       "notBefore": 0,
@@ -1184,7 +1182,6 @@
       "enabled": true,
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "8DuGIASyLWpBX7z5mUQgrFSHKik2QLlc",
       "redirectUris": [
         "https://api.veo.internal/accounts"
       ],
@@ -2399,9 +2396,6 @@
         "providerId": "rsa-generated",
         "subComponents": {},
         "config": {
-          "privateKey": [
-            "MIIEogIBAAKCAQEA0xxCrFk01Kdw0cZf4yzImqPLLxOzYtYUegmiruOL8g75H3lYiGhDYOGbGw4ynbKXJYjJsUyvPnHKzqCjW1yU/TKdjp329Yl2jABB18YKuDsIdrpGVaNnkfM7iOoe7Sp8mH/UnPrbWPwY/T5Lc/ygejs1rsrJPrRRdonMzlekp19CKOGO7aP2x2trm+NI9bo2ahNjEIteKa+kM9yjykEHemhBP9ABRRDEPxkWz+up53ifP8m/fUo95FyoNFeHpX9fTFux2oPmw34xzlc1YSjjRCyaQZt0Bq84lyYBNZijmef8DloavxvhoEQHpJdWxfdIHhu7dGhCL4euoMezRKdWnQIDAQABAoIBABGG2h429cTl9d7kqldRA4KbMKZC63S8M00CecgtShQZnCM5ztjcVyO290qivh8LkbLjDWOz6ySzC9Rlz8opAJGY3y3U/YjbFcV/y/efEIrFE+nPg0Fe5J1gZUPztAearGd4zW0PAqD7pRN5VYhWo/gh7E4LtfOHwu+ldyR2cEwY3Ok5CecV2yrLwfiEdPiMlxLyr79rrFAXJjh3xq5Xt0LsSzFgkmoRYb25JwpivfVT2xcR4dVP3wI4CDhF1UY6jlHDUzGDaSH5mKNE+QO5jNeVhN5BdnY5dhQNJiZggshM5QtN1W8UQvBsVG9xBdQjF/W/K3jbeVPOSsE5jDic1SECgYEA6/ZRGdRhYxv++R44am89xaqepS+VAx97IhEJWRKtEpgHnOrh1ZAqaB5Hn8m2k30rIJLyC+cUUTBWAz8zyWp77Ve6pxIVH13NodhYtwwQ4Vk0GU3uXeVMqX37sAXWq7HevHsL3l7/df50BRJJXIHPlB7mpbijKfx64jthbC+xT1UCgYEA5QmuF9biNMkpsaqUi2MsDKWW9iVOcjMd9OjQCdROk4HmBhIJPADBGull61qgKFaM5hhOdfEgIBPpi/WnmVccQwgT2LqqaHqXvPJ70mDUarE5IR8KcoEuyh9FaJfBKTlOlYbX0qhk+I/rurCJS4+4qP6i+9rHTBUk3JqlZeRnGikCgYBFjpOzsIaQx7TuzLjGr0ofVb90ZEVh6UrL7Qe7aST5wTUlTZwK73eAv8RPVw/qBFDNRmPxnEnB8SS5ykzCyBAGFAFitJLjbyxp1DO6qeTj+P7BotZseWaS5B9ocSAp9sH4/7Cs+YYGy156DDzx9xYwzLcjDP2UJ+g1flmmoZx8DQKBgB0LkDdXudIF3LK6NiJDDlgAO9e1PXCACQGA8Lj+YoSUSY5lhSRF2DdId/NTx9G1wCKB3JlaXb+Tpt9n5LwubtgVUyb97RRYz5tXiNpSCz4IgX0wyYth1IQvWQb9j7JhoRSXSBFf54YaAkPnlVGuxTUxLYwQ34tHdyg+uFDmmSiZAoGAaw8jTzldXSAaFibc1WZU5aT5w+QF1Z801sudgiCM1+78w9s6I7GbATeAXWI1dLQfPVtUOKR8RFZUyb8KyfuxBhpnXNeSa0PycNar1eNFXKrs2R/byH/i0UQm7P5qXbrPmdfI6/I9zNbczjWDwLy6aC5GOTtQDHsDn5I3xU3n+uM="
-          ],
           "certificate": [
             "MIICpzCCAY8CBgGXMch4TjANBgkqhkiG9w0BAQsFADAXMRUwEwYDVQQDDAx2ZXJpbmljZS12ZW8wHhcNMjUwNjAyMTc1MzMxWhcNMzUwNjAyMTc1NTExWjAXMRUwEwYDVQQDDAx2ZXJpbmljZS12ZW8wggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDTHEKsWTTUp3DRxl/jLMiao8svE7Ni1hR6CaKu44vyDvkfeViIaENg4ZsbDjKdspcliMmxTK8+ccrOoKNbXJT9Mp2Onfb1iXaMAEHXxgq4Owh2ukZVo2eR8zuI6h7tKnyYf9Sc+ttY/Bj9Pktz/KB6OzWuysk+tFF2iczOV6SnX0Io4Y7to/bHa2ub40j1ujZqE2MQi14pr6Qz3KPKQQd6aEE/0AFFEMQ/GRbP66nneJ8/yb99Sj3kXKg0V4elf19MW7Hag+bDfjHOVzVhKONELJpBm3QGrziXJgE1mKOZ5/wOWhq/G+GgRAekl1bF90geG7t0aEIvh66gx7NEp1adAgMBAAEwDQYJKoZIhvcNAQELBQADggEBAJTJy+feQwR4XngDHp1hGoDAMfC/L9OcPEYsU1mVNk8yVAxAlcszMRhkHNEOd5v2oEoCr08cFA295K85umnPHJ/1rpv8LFL7P+jDb3xBfMc7BhhUHuTDKF+IIG0GplgA5P10rPdzrhNAuD1oYlUOq1HJAR1ViuUpS6bEdRY/BChluavsNU3AiDDLdWQnoqptwZglJ9QEiQ6MtSF3kpXEFuO1LCcyLyzN+IVMS7r/16RMycQZFUmCsuGD2huPJWrIyx/h4tAUUBbVbV2VEZ2Bapfj3ZVMr+V28y1LQPZDlj/oyPXFR5CuPoMJ5TZynSGiVSULV/EQPLl+mVrZXccnlSg="
           ],
@@ -2419,9 +2413,6 @@
           "kid": [
             "c0fe5ef4-9a9a-4fb4-9365-0a2d9617cf7e"
           ],
-          "secret": [
-            "mqZWio9k-a6WCND5cLREtA"
-          ],
           "priority": [
             "100"
           ]
@@ -2435,9 +2426,6 @@
         "config": {
           "kid": [
             "96fbc040-21af-4313-9f68-a202f97515e2"
-          ],
-          "secret": [
-            "Mck419KnLN161uHo6sXS1eJnk9hLya5qzrzdcsQaEni9TZp-bQj-B230Cb7K6QMsrChrS1eQnl9vXfg3w_YqrvOTFMbDakbN8yDYZDPOWr2aqeXlxh1k4EeKshacC91IIY62yiscgyTmldJ7Th2MfJtXOwUFF6spfmolkE_c3ak"
           ],
           "priority": [
             "100"
@@ -2455,9 +2443,6 @@
         "config": {
           "kid": [
             "d37dcc16-a3c4-42bd-ac6c-d6600509b7a1"
-          ],
-          "secret": [
-            "YSoUDVjMgvEh-CCPW8Iq7XSd7Fy8qUbVWVEDyHfnHmxraGcMOVPm5cppaJl8cz0dWblKLFTcXrCRhtDNyDjdfqTkHPkVYf-vqq0MV5KEjQed2EQaX00m_xJZLAg8GyPiZYQ4sMtI_xS8M1Wri7sMlIuz2dFJo8S05lP1AsiNQ80"
           ],
           "priority": [
             "100"

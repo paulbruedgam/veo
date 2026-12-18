@@ -4,3 +4,15 @@
 [submodule "services/verinice-veo-web"]
 	path = services/verinice-veo-web
 	url = https://github.com/SerNet/verinice-veo-web
+[submodule "services/verinice-veo-history"]
+	path = services/verinice-veo-history
+	url = https://github.com/SerNet/verinice-veo-history
+[submodule "services/verinice-veo-reporting"]
+	path = services/verinice-veo-reporting
+	url = https://github.com/SerNet/verinice-veo-reporting
+[submodule "services/verinice-veo-accounts"]
+	path = services/verinice-veo-accounts
+	url = https://github.com/SerNet/verinice-veo-accounts
+[submodule "services/verinice-veo-forms"]
+	path = services/verinice-veo-forms
+	url = https://github.com/SerNet/verinice-veo-forms

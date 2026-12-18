@@ -29,6 +29,22 @@ jobs:
         working-directory: services/verinice-veo
         run: ./gradlew --no-daemon :veo-rest:bootJar -x test
 
+      - name: Build history JAR
+        working-directory: services/verinice-veo-history
+        run: ./gradlew --no-daemon bootJar -x test
+
+      - name: Build forms JAR
+        working-directory: services/verinice-veo-forms
+        run: ./gradlew --no-daemon bootJar -x test
+
+      - name: Build accounts JAR
+        working-directory: services/verinice-veo-accounts
+        run: ./gradlew --no-daemon bootJar -x test
+
+      - name: Build reporting JAR
+        working-directory: services/verinice-veo-reporting
+        run: ./gradlew --no-daemon bootJar -x test
+
       - uses: docker/setup-buildx-action@v3
 
       - uses: docker/login-action@v3
@@ -51,3 +67,38 @@ jobs:
           context: services/verinice-veo-web
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/veo-web:${{ env.VEO_WEB_VERSION }}
+
+      - name: Build and push history
+        uses: docker/build-push-action@v6
+        with:
+          context: services/verinice-veo-history
+          file: services/verinice-veo-history/Dockerfile
+          build-args: VEO_HISTORY_VERSION=${{ env.VEO_HISTORY_VERSION }}
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/veo-history:${{ env.VEO_HISTORY_VERSION }}
+
+      - name: Build and push forms
+        uses: docker/build-push-action@v6
+        with:
+          context: services/verinice-veo-forms
+          file: services/verinice-veo-forms/Dockerfile
+          build-args: VEO_FORMS_VERSION=${{ env.VEO_FORMS_VERSION }}
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/veo-forms:${{ env.VEO_FORMS_VERSION }}
+
+      - name: Build and push accounts
+        uses: docker/build-push-action@v6
+        with:
+          context: services/verinice-veo-accounts
+          file: services/verinice-veo-accounts/Dockerfile
+          build-args: VEO_ACCOUNTS_VERSION=${{ env.VEO_ACCOUNTS_VERSION }}
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/veo-accounts:${{ env.VEO_ACCOUNTS_VERSION }}
+
+      - name: Build and push reporting
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/verinice-veo-reporting/Dockerfile
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/veo-reporting:${{ env.VEO_REPORTING_VERSION }}

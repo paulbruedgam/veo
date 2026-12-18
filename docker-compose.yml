@@ -13,6 +13,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d veo"]
       interval: 5s
@@ -77,11 +78,10 @@ services:
     image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-web:${VEO_WEB_VERSION:-local}
     environment:
       VEO_DEFAULT_API_URL: http://localhost:8070
-      # Im Kern nicht enthalten: diese Dienste werden nicht gestartet.
-      VEO_FORMS_API_URL: http://localhost:8070
-      VEO_HISTORY_API_URL: http://localhost:8070
-      VEO_REPORTING_API_URL: http://localhost:8070
-      VEO_ACCOUNTS_API_URL: http://localhost:8070
+      VEO_FORMS_API_URL: http://localhost:8083
+      VEO_HISTORY_API_URL: http://localhost:8084
+      VEO_REPORTING_API_URL: http://localhost:8081
+      VEO_ACCOUNTS_API_URL: http://localhost:8099
       VEO_ACCOUNT_PATH: http://localhost:8080
       VEO_OIDC_URL: http://localhost:8180/auth
       VEO_OIDC_REALM: verinice-veo
@@ -92,7 +92,75 @@ services:
       - "8080:80"
     depends_on:
       - veo-rest
+      - veo-history
+      - veo-forms
+      - veo-accounts
+      - veo-reporting
       - keycloak
+    restart: unless-stopped
+
+  veo-history:
+    image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-history:${VEO_HISTORY_VERSION:-local}
+    environment:
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+    volumes:
+      - ./config/history.properties:/app/config/application.properties:ro
+    ports:
+      - "8084:8084"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  veo-forms:
+    image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-forms:${VEO_FORMS_VERSION:-local}
+    environment:
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      VEO_FORMS_ETAG_SALT: ${VEO_FORMS_ETAG_SALT:?set in .env}
+    volumes:
+      - ./config/forms.properties:/app/config/application.properties:ro
+    ports:
+      - "8083:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  veo-accounts:
+    image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-accounts:${VEO_ACCOUNTS_VERSION:-local}
+    environment:
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      VEO_ACCOUNTS_KEYCLOAK_CLIENTS_SERVICE_SECRET: ${VEO_ACCOUNTS_KEYCLOAK_CLIENTS_SERVICE_SECRET:?set in .env}
+    volumes:
+      - ./config/accounts.properties:/app/config/application.properties:ro
+    ports:
+      - "8099:8099"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    restart: unless-stopped
+
+  veo-reporting:
+    image: ${REGISTRY:-ghcr.io/paulbruedgam}/veo-reporting:${VEO_REPORTING_VERSION:-local}
+    volumes:
+      - ./config/reporting.properties:/app/config/application.properties:ro
+    ports:
+      - "8081:8080"
+    depends_on:
+      - veo-rest
     restart: unless-stopped
 
 volumes:
