@@ -157,6 +157,9 @@ Die Workflows liegen unter `.github/workflows/`:
   CycloneDX-SBOM attestiert. Der Weekly-Scan prüft Signatur und Attestation. Images, die vor dieser Umstellung
   gebaut wurden, haben keine Signatur. Ein neuer Build auf `main` ersetzt sie.
 - **Weitere Prüfungen:** gitleaks (Secret-Scan) und actionlint (Workflow-Lint) laufen bei jedem Build.
+- **Tags:** Auf `main` wird nur die Versionsnummer aus `versions.env` gepusht. Auf anderen Branches entstehen
+  kurzlebige Tags `branch-<name>` und `sha-<kurz-sha>`. Diese Tags werden später automatisch gelöscht (noch nicht umgesetzt).
+- **Cache:** Docker-Layer liegen im GitHub-Actions-Cache (je Image), Gradle-Abhängigkeiten über `setup-java`.
 - Doku-Änderungen (`*.md`, LICENSE, NOTICE) lösen keinen Build aus.
 
 Sicherheitsrelevante Entscheidungen:

@@ -161,11 +161,26 @@ jobs:
         env:
           VERSION_KEY_NAME: ${{ matrix.version_key }}
 
+      - name: Ziel-Tags für den Push bestimmen
+        id: pushtags
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            echo "tags=${{ steps.tag.outputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            slug="$(printf '%s' "$GITHUB_REF_NAME" | tr '[:upper:]' '[:lower:]' \
+              | sed -E 's/[^a-z0-9._-]+/-/g; s/^[-.]+//; s/[-.]+$//' | cut -c1-60)"
+            echo "tags=branch-${slug} sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: matrix.gradle_dir != ''
         with:
           distribution: temurin
           java-version: '25'
+          cache: gradle
+          cache-dependency-path: |
+            ${{ matrix.gradle_dir }}/**/*.gradle*
+            ${{ matrix.gradle_dir }}/**/gradle-wrapper.properties
 
       - name: Build JAR
         if: matrix.gradle_dir != ''
@@ -192,6 +207,8 @@ jobs:
           load: true
           push: false
           tags: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
           build-args: |
             VEO_HISTORY_VERSION=${{ env.VEO_HISTORY_VERSION }}
             VEO_FORMS_VERSION=${{ env.VEO_FORMS_VERSION }}
@@ -233,15 +250,22 @@ jobs:
           format: table
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.event_name == 'push'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push image
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: docker push ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}
+        if: github.event_name == 'push'
+        env:
+          TARGET_TAGS: ${{ steps.pushtags.outputs.tags }}
+        run: |
+          ref="ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}"
+          for t in $TARGET_TAGS; do
+            docker tag "$ref:${{ steps.tag.outputs.tag }}" "$ref:$t"
+            docker push "$ref:$t"
+          done
 
       - name: Install cosign
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
