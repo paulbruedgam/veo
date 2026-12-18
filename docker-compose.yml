@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
 
   rabbitmq:
-    image: rabbitmq:4.4.1-management
+    image: rabbitmq:4.4.2-management
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set in .env}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set in .env}
