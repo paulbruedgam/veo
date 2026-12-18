@@ -135,6 +135,10 @@ Die Workflows liegen unter `.github/workflows/`:
   Nur das Web-Image (Ubuntu-/Alpine-basiert) bekommt vor dem Scan ein `apt upgrade`.
 - **Weekly image scan:** Montags 03:17 UTC werden die aktuellen Images aus GHCR erneut mit Trivy geprüft.
 - **Validate:** `docker compose config` und shellcheck für `scripts/setup-env.sh` laufen vor dem Build.
+- **Supply Chain:** Auf `main` werden Images mit Cosign keyless signiert (GitHub-OIDC) und mit einer
+  CycloneDX-SBOM attestiert. Der Weekly-Scan prüft Signatur und Attestation. Images, die vor dieser Umstellung
+  gebaut wurden, haben keine Signatur. Ein neuer Build auf `main` ersetzt sie.
+- **Weitere Prüfungen:** gitleaks (Secret-Scan) und actionlint (Workflow-Lint) laufen bei jedem Build.
 - Doku-Änderungen (`*.md`, LICENSE, NOTICE) lösen keinen Build aus.
 
 Sicherheitsrelevante Entscheidungen:

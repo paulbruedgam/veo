@@ -19,12 +19,42 @@ permissions:
   contents: read
   packages: write
   security-events: write
+  id-token: write
 
 concurrency:
   group: build-images-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          submodules: false
+          persist-credentials: false
+
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  actionlint:
+    name: Lint workflows (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
+
   validate:
     name: Validate Compose and scripts
     runs-on: ubuntu-latest
@@ -207,3 +237,24 @@ jobs:
       - name: Push image
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: docker push ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}
+
+      - name: Install cosign
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: SBOM erzeugen (CycloneDX)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}
+          format: cyclonedx
+          output: sbom.cdx.json
+          exit-code: '0'
+
+      - name: Image signieren und SBOM attestieren (keyless, Sigstore)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          ref="ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}"
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$ref:${{ steps.tag.outputs.tag }}" | cut -d@ -f2)"
+          cosign sign --yes "$ref@$digest"
+          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$ref@$digest"
