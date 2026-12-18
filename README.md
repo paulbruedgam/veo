@@ -158,7 +158,7 @@ Die Workflows liegen unter `.github/workflows/`:
   gebaut wurden, haben keine Signatur. Ein neuer Build auf `main` ersetzt sie.
 - **Weitere Prüfungen:** gitleaks (Secret-Scan) und actionlint (Workflow-Lint) laufen bei jedem Build.
 - **Tags:** Auf `main` wird nur die Versionsnummer aus `versions.env` gepusht. Auf anderen Branches entstehen
-  kurzlebige Tags `branch-<name>` und `sha-<kurz-sha>`. Diese Tags werden später automatisch gelöscht (noch nicht umgesetzt).
+  kurzlebige Tags `branch-<name>` und `sha-<kurz-sha>`. Ein täglicher Job (`cleanup-branch-images.yml`) löscht sie nach 7 Tagen oder sobald der Branch nicht mehr existiert. Release-Tags bleiben erhalten.
 - **Cache:** Docker-Layer liegen im GitHub-Actions-Cache (je Image), Gradle-Abhängigkeiten über `setup-java`.
 - Doku-Änderungen (`*.md`, LICENSE, NOTICE) lösen keinen Build aus.
 
