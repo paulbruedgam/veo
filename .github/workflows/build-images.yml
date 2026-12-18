@@ -3,7 +3,16 @@ name: Build images
 on:
   push:
     branches: [main]
+    # Reine Dokumentations-Aenderungen loesen keinen Build aus.
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - 'NOTICE'
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - 'NOTICE'
   workflow_dispatch:
 
 permissions:
