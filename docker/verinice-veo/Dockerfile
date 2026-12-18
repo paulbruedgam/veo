@@ -6,7 +6,7 @@ FROM eclipse-temurin:25-jre
 RUN useradd --system --uid 10001 veo
 WORKDIR /app
 COPY veo-rest/build/libs/ /tmp/libs/
-RUN cp "$(ls /tmp/libs/*.jar | grep -v -- '-plain.jar' | head -1)" /app/app.jar && rm -rf /tmp/libs
+RUN for f in /tmp/libs/*.jar; do case "$f" in *-plain.jar) ;; *) cp "$f" /app/app.jar ;; esac; done && rm -rf /tmp/libs
 USER 10001
 EXPOSE 8070
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

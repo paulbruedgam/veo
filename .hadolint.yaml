@@ -1,0 +1,5 @@
+# hadolint-Konfiguration. Wird fuer alle Dockerfiles im Repo genutzt.
+ignored:
+  # services/verinice-veo-web/Dockerfile ist Upstream-Code; apk-Pakete dort bleiben unangetastet.
+  - DL3018
+failure-threshold: warning
