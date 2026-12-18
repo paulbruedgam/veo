@@ -122,7 +122,16 @@ services:
       KC_HOSTNAME: ${VEO_PUBLIC_URL}
       KC_HOSTNAME_PATH: /auth
       KC_PROXY_HEADERS: xforwarded
+      # Datenbank: eigenes Schema in Postgres (Datenbank 'keycloak', siehe deploy/db/init)
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:?set in .env}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
     volumes:
+      # Erzeugt von scripts/render-realm.sh (setup-env.sh ruft es auf)
       - ./deploy/keycloak/verinice-veo-realm.json:/opt/keycloak/data/import/verinice-veo-realm.json:ro
     labels:
       traefik.enable: "true"
@@ -131,6 +140,7 @@ services:
       traefik.http.services.veo-keycloak.loadbalancer.server.port: "8080"
     networks:
       - edge
+      - backend
     <<: *hardened
     mem_limit: 1g
     restart: unless-stopped

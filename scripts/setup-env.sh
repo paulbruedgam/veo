@@ -89,4 +89,7 @@ if [[ -z "$acme_mail" || "$acme_mail" == *example.de ]]; then
   echo "HINWEIS: VEO_ACME_EMAIL ist nicht gesetzt oder Beispielwert. Fuer compose.prod.yaml nötig." >&2
 fi
 
+# Realm aus der Vorlage rendern (braucht VEO_PUBLIC_URL aus der .env)
+"$(dirname "$0")/render-realm.sh"
+
 echo "Fertig: $ENV_FILE ist konfiguriert (Rechte 600)."
