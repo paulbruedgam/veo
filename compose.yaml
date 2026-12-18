@@ -43,6 +43,7 @@ services:
     read_only: true
     tmpfs:
       - /run
+      - /tmp  # Entrypoint schreibt /tmp/haproxy.cfg
     restart: unless-stopped
 
   traefik:
