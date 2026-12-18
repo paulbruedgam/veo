@@ -50,6 +50,21 @@ jobs:
           echo "tag=$v" >> "$GITHUB_OUTPUT"
           docker pull "ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:$v"
 
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Signatur und SBOM-Attestation prüfen
+        run: |
+          ref="ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}"
+          cosign verify \
+            --certificate-identity-regexp "^https://github.com/${{ github.repository }}/" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$ref"
+          cosign verify-attestation --type cyclonedx \
+            --certificate-identity-regexp "^https://github.com/${{ github.repository }}/" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$ref" > /dev/null
+
       - name: Trivy scan (aktuelle CVE-Datenbank) (SARIF)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
